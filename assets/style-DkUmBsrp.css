@@ -1768,3 +1768,90 @@ html body .op a.op-delivery:focus-visible {
     background: none !important;
   }
 }
+
+
+/* Order header: one flex row, vertically centred */
+html body .op .op-top-in {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+}
+html body .op .op-x {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  transform: none !important;
+  order: 1 !important;
+  flex: 0 0 44px !important;
+  margin: 0 !important;
+  align-self: center !important;
+}
+html body .op .op-top-pick {
+  order: 2 !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-left: 0 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+}
+html body .op .op-top-title {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+html body .op .op-delivery,
+html body .op a.op-delivery,
+html body .op a.op-delivery:link,
+html body .op a.op-delivery:visited,
+html body .op a.op-delivery:hover,
+html body .op a.op-delivery:active,
+html body .op a.op-delivery:focus,
+html body .op a.op-delivery:focus-visible {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  transform: none !important;
+  order: 3 !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+}
+@media (max-width: 820px) {
+  html body .op .op-top-in {
+    flex-wrap: nowrap !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+  html body .op .op-top-pick {
+    flex-direction: row !important;
+    line-height: 1 !important;
+  }
+  html body .op .op-x,
+  html body .op .op-delivery,
+  html body .op a.op-delivery {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    transform: none !important;
+  }
+}
