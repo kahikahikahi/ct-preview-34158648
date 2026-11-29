@@ -74,6 +74,8 @@
       var cancelled = params.get("cancelled") === "1";
       var rid = (params.get("rid") || "").trim();
       var sessionId = (params.get("session_id") || "").trim();
+      var paymentIntent = (params.get("payment_intent") || "").trim();
+      var redirectStatus = (params.get("redirect_status") || "").trim();
       var el = document.getElementById("content");
       var api = "https://nljzrxvfccxdcltbpava.supabase.co";
       var key = "sb_publishable_aXCPQakkbNccpChsgDGfWw_4XqKNZ2H";
@@ -121,7 +123,16 @@
         return;
       }
 
-      if (sessionId || ref) {
+      if (redirectStatus === "failed" || redirectStatus === "canceled") {
+        el.innerHTML =
+          "<h1>Payment not completed</h1>" +
+          refLine() +
+          "<p>Your order is not paid. You can try again from the order page, or call us on <a href=\"tel:+6467578921\">06 757 8921</a>.</p>" +
+          '<p class="act"><a href="../">Back to Café Turquoise</a></p>';
+        return;
+      }
+
+      if (sessionId || paymentIntent || ref) {
         el.innerHTML =
           "<h1>Payment received</h1>" +
           refLine() +

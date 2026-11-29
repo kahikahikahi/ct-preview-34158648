@@ -54,7 +54,24 @@ Deno.serve(async (req) => {
   const supabase = createClient(sbUrl, sbKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   try {
-    if (event.type === "checkout.session.completed") {
+    async function markPaid(orderId: string, paymentRef?: string) {
+      const patch: Record<string, string> = { payment_status: "paid" };
+      if (paymentRef) patch.payment_ref = paymentRef;
+      const { error } = await supabase.from("orders").update(patch).eq("id", orderId).neq("payment_status", "paid");
+      return error;
+    }
+
+    if (event.type === "payment_intent.succeeded") {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      let orderId = pi.metadata?.order_id || null;
+      if (!orderId && pi.id) {
+        const { data } = await supabase.from("orders").select("id").eq("payment_ref", pi.id).maybeSingle();
+        orderId = data?.id || null;
+      }
+      if (!orderId) return new Response("ok", { status: 200 });
+      const error = await markPaid(orderId, pi.id);
+      if (error) return new Response("Update failed", { status: 500 });
+    } else if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
       const orderId = orderIdFrom(session);
       if (!orderId) return new Response("ok", { status: 200 });
@@ -62,9 +79,7 @@ Deno.serve(async (req) => {
       if (session.payment_status && session.payment_status !== "paid") {
         return new Response("ok", { status: 200 });
       }
-      const patch: Record<string, string> = { payment_status: "paid" };
-      if (session.id) patch.payment_ref = session.id;
-      const { error } = await supabase.from("orders").update(patch).eq("id", orderId).neq("payment_status", "paid");
+      const error = await markPaid(orderId, session.id);
       if (error) return new Response("Update failed", { status: 500 });
     } else if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
       const session = event.data.object as Stripe.Checkout.Session;

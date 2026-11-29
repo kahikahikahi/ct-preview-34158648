@@ -1855,3 +1855,86 @@ html body .op a.op-delivery:focus-visible {
     transform: none !important;
   }
 }
+
+
+/* On-page Stripe payment step */
+html body .op.op-step-pay #op-scroll { display: none !important; }
+#ct-pay {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  background: #ffffff;
+  color: #000000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 400;
+}
+#ct-pay-element { min-height: 48px; }
+.ct-pay-msg {
+  margin: 16px 0 0;
+  min-height: 1.4em;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.ct-pay-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 20px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 0;
+  background: #000000;
+  color: #ffffff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.ct-pay-btn:hover,
+.ct-pay-btn:focus,
+.ct-pay-btn:focus-visible {
+  background: #000000;
+  color: #ffffff;
+  box-shadow: none;
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+  filter: none;
+}
+.ct-pay-btn:disabled {
+  background: #c8c8c8;
+  color: #ffffff;
+  cursor: default;
+  outline: none;
+}
+@media (prefers-color-scheme: dark) {
+  #ct-pay {
+    background: #000000;
+    color: #eaeaea;
+  }
+  .ct-pay-msg { color: #eaeaea; }
+  .ct-pay-btn {
+    background: #eaeaea;
+    color: #000000;
+  }
+  .ct-pay-btn:hover,
+  .ct-pay-btn:focus,
+  .ct-pay-btn:focus-visible {
+    background: #eaeaea;
+    color: #000000;
+    outline-color: #eaeaea;
+  }
+  .ct-pay-btn:disabled {
+    background: #2a2a2a;
+    color: #9a9a9a;
+  }
+}
