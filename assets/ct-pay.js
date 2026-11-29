@@ -2,7 +2,7 @@
    Card fields are Stripe’s iframes; this script never reads or stores card data.
    Set CT_STRIPE_PK to the live publishable key (pk_live_…) from the Stripe dashboard
    (Developers → API keys). It is safe to include in the page. */
-var CT_STRIPE_PK = "";
+var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z486N9HI7d9TEYQgqZlzkDNsb3sBPNLyLmkr5NU005JgSfMPB";
 
 (function () {
   var STRIPE_JS = "https://js.stripe.com/v3/";
