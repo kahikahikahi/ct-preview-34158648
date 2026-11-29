@@ -96,5 +96,18 @@ Deno.serve(async (req) => {
     return new Response("Handler error", { status: 500 });
   }
 
+  // Drain the email outbox (order receipts just queued by the paid trigger).
+  // Fire-and-forget so Stripe still gets a quick 200.
+  const emailUrl = `${sbUrl}/functions/v1/send-customer-emails`;
+  fetch(emailUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${sbKey}`,
+      apikey: sbKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ drain: true }),
+  }).catch(() => {});
+
   return new Response("ok", { status: 200 });
 });
