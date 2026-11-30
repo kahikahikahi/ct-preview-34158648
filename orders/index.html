@@ -2,7 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <script>
+    (function () {
+      function stop(e) { e.preventDefault(); }
+      document.addEventListener("gesturestart", stop, { capture: true, passive: false });
+      document.addEventListener("gesturechange", stop, { capture: true, passive: false });
+      document.addEventListener("gestureend", stop, { capture: true, passive: false });
+      document.addEventListener("dblclick", stop, { capture: true, passive: false });
+      document.addEventListener("touchmove", function (e) {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { capture: true, passive: false });
+    })();
+  </script>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="format-detection" content="telephone=no" />
   <meta name="color-scheme" content="light dark" />
@@ -15,11 +27,11 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
-  <link rel="stylesheet" href="./app.css?v=191" />
+  <link rel="stylesheet" href="./app.css?v=192" />
   <script defer src="./supabase-js-2.119.2.min.js"></script>
   <script defer src="../assets/libphonenumber-min.js?v=122"></script>
   <script defer src="../assets/phone.js?v=122"></script>
-  <script defer src="./app.js?v=191"></script>
+  <script defer src="./app.js?v=192"></script>
 </head>
 <body>
   <!-- Login -->

@@ -881,9 +881,9 @@
   function asapPresets(o) {
     if (!isAsapOrder(o) || state.timeSet || isUnpaidOnline(o)) return "";
     return '<div class="asap-presets" role="group" aria-label="Set pickup time and accept">' +
-      [10, 15, 20, 30].map(function (n) {
-        return '<button type="button" class="asap-preset" data-act="accept-preset" data-mins="' + n +
-          '" data-id="' + o.id + '">' + n + " min</button>";
+      [{ mins: 0, label: "ASAP" }, { mins: 15, label: "15 min" }, { mins: 20, label: "20 min" }, { mins: 30, label: "30 min" }].map(function (p) {
+        return '<button type="button" class="asap-preset" data-act="accept-preset" data-mins="' + p.mins +
+          '" data-id="' + o.id + '">' + p.label + "</button>";
       }).join("") +
       "</div>";
   }
@@ -1781,7 +1781,7 @@
     if (act === "accept-preset" && (o = findOrder(id))) {
       if (o.status !== "new") return;
       var preset = parseInt(t.dataset.mins, 10);
-      if (!(preset >= 1 && preset <= 300)) return;
+      if (!(preset >= 0 && preset <= 300)) return;
       return sendAcceptMins(o, preset, t);
     }
     if (act === "accept" && (o = findOrder(id))) {

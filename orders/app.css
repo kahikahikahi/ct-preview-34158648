@@ -19,10 +19,13 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
   margin: 0;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
+  overflow-x: hidden;
 }
 body {
   background: var(--page); color: var(--ink);
@@ -32,8 +35,19 @@ body {
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
 }
+html, body, button, a, input, textarea, select, label,
+[role="button"], [role="switch"], [role="dialog"], [role="group"] {
+  touch-action: manipulation;
+}
+.screen, .app, .panes, .pane, .wrap, .topbar, main,
+.detail-screen, .detail-body, .modal, .modal-box, .list, .card,
+.settings-list, .hours-list, .nav-dim, .toast {
+  max-width: 100%;
+}
+img, svg, video, canvas, iframe { max-width: 100%; }
 [hidden] { display: none !important; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
+input, textarea, select { font-size: 16px; }
 button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -357,7 +371,7 @@ button.top:hover, button.top:active { background: transparent; color: inherit; }
   background: #111; color: #fff; border: 0;
 }
 
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; background: var(--ink); color: #fff; padding: 14px 22px; border-radius: var(--radius); font-size: 18px; max-width: 90vw; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; background: var(--ink); color: #fff; padding: 14px 22px; border-radius: var(--radius); font-size: 18px; max-width: calc(100% - 24px); }
 .toast.bad { background: var(--danger); }
 
 button:focus { outline: none; }
