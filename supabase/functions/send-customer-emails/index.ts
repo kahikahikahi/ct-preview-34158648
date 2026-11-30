@@ -256,6 +256,25 @@ Deno.serve(async (req) => {
     return json({ error: "Invalid JSON" }, 400);
   }
 
+  // Ops / health alerts are hard-coded to the shop address only. Any provided "to" is ignored.
+  if (body && body.health_alert === true) {
+    const subject = typeof body.subject === "string" ? body.subject.trim().slice(0, 180) : "";
+    const text = typeof body.body === "string" ? body.body.slice(0, 8000) : "";
+    if (!subject || !text) return json({ error: "Missing alert content" }, 400);
+    if (!/^Cafe Turquoise ordering/i.test(subject) && !/^Café Turquoise ordering/i.test(subject)) {
+      return json({ error: "Invalid alert subject" }, 400);
+    }
+    try {
+      await sendSmtp(SHOP_EMAIL, subject, text);
+      console.log("sent shop health alert");
+      return json({ ok: true, alert: true, to: SHOP_EMAIL });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "send failed";
+      console.log(`shop health alert failed: ${msg.slice(0, 160)}`);
+      return json({ ok: false, alert: true, error: msg }, 500);
+    }
+  }
+
   // Test mail is hard-coded to the shop address only. Any provided "to" is ignored.
   if (body && body.test === true) {
     const subject = "Café Turquoise: test email";
