@@ -110,7 +110,16 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   display: flex; align-items: center; gap: 0;
   padding: 4px 16px 4px 2px; min-height: 64px;
 }
-.settings-title, .detail-titles h2 {
+button.settings-head, button.detail-head {
+  width: 100%; margin: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; appearance: none;
+}
+button.settings-head:hover, button.settings-head:active,
+button.detail-head:hover, button.detail-head:active {
+  background: transparent; color: inherit;
+}
+.settings-title, .detail-titles h2, .detail-title {
   font-size: 24px; font-weight: 400; color: var(--ink); margin: 0; padding: 0;
 }
 
@@ -130,6 +139,12 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .card { padding: 0; background: var(--bg); }
 .card + .card { border-top: 1px solid var(--line); }
 .top { display: flex; align-items: stretch; }
+button.top {
+  width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; appearance: none;
+}
+button.top:hover, button.top:active { background: transparent; color: inherit; }
 .sum {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 10px 0 10px 16px;
   background: transparent; border: 0; text-align: left; font-size: 20px; font-weight: 400;
@@ -187,7 +202,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .actions.under { margin: 12px 112px 0 16px; padding: 0 0 18px; justify-content: flex-end; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
 .actions .btn {
-  flex: none; width: auto; min-height: 44px; height: 44px;
+  flex: none; width: auto; min-height: 48px; height: 48px;
   padding: 0 22px; font-size: 16px; font-weight: 400; white-space: nowrap;
 }
 
@@ -236,7 +251,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .pay-line { display: flex; justify-content: space-between; padding: 6px 0 10px; color: var(--ink); }
 .pay-paid { color: var(--go-text); }
 .detail-actions { padding: 8px 18px calc(32px + env(safe-area-inset-bottom, 0px)); margin-top: 8px; justify-content: flex-start; }
-.detail-actions .btn { min-height: 44px; }
+.detail-actions .btn { min-height: 48px; }
 .detail-actions .row-acts { padding: 0; height: 56px; width: 100%; align-self: stretch; gap: 0; }
 .detail-actions .decide-btn { height: 56px; width: auto; flex: 1; align-self: auto; }
 .detail-actions .decide-unpaid { flex: 1; min-width: 0; }
@@ -373,7 +388,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .status-band { padding: 10px 18px; }
   .kv { padding: 8px 0; }
   .cust { padding: 8px 0 4px; }
-  .cust-line { min-height: 44px; }
+  .cust-line { min-height: 48px; }
   .detail-body { padding: 4px 18px 8px; }
   .items { margin-top: 4px; }
   .totals { margin-top: 4px; padding: 8px 0 2px; }
@@ -383,7 +398,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .status-band { padding: 10px 18px; }
   .kv { padding: 8px 0; }
   .cust { padding: 8px 0 4px; }
-  .cust-line { min-height: 44px; }
+  .cust-line { min-height: 48px; }
   .detail-body { padding: 4px 18px 8px; }
   .items { margin-top: 4px; }
   .totals { margin-top: 4px; padding: 8px 0 2px; }
@@ -522,8 +537,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   font-weight: 400;
   color: var(--mute);
   text-decoration: none;
-  min-height: 36px;
-  line-height: 36px;
+  min-height: 48px;
+  line-height: 48px;
 }
 .incoming-phone:hover, .incoming-phone:active { color: var(--mute); }
 .time-adj {

@@ -550,14 +550,17 @@
     return html + "</span>";
   }
   function summary(id, icon, day, name, st, rightHtml, due, acts, pay) {
-    return '<div class="top"><button type="button" class="sum" data-act="expand" data-id="' + id + '">' +
-      '<span class="s-icon">' + icon + '<span class="s-day">' + esc(day) + "</span></span>" +
+    var mid = '<span class="s-icon">' + icon + '<span class="s-day">' + esc(day) + "</span></span>" +
       '<span class="s-mid"><span class="s-name">' + esc(name) + "</span>" +
       dueLine(due, pay) +
-      statusHtml(st, "s-status") + "</span></button>" +
-      '<button type="button" class="s-right" data-act="expand" data-id="' + id + '">' + rightHtml + "</button>" +
-      (acts || '<button type="button" class="chev-btn" data-act="expand" data-id="' + id + '" aria-label="Show details">' + CHEVRON + "</button>") +
-      "</div>";
+      statusHtml(st, "s-status") + "</span>" +
+      '<span class="s-right">' + rightHtml + "</span>";
+    if (acts) {
+      return '<div class="top"><button type="button" class="sum" data-act="expand" data-id="' + id + '">' + mid + "</button>" + acts + "</div>";
+    }
+    return '<button type="button" class="top" data-act="expand" data-id="' + id + '" aria-label="Show details">' +
+      '<span class="sum">' + mid + "</span>" +
+      '<span class="chev-btn" aria-hidden="true">' + CHEVRON + "</span></button>";
   }
 
   function kv(label, valueHtml, extra) {
@@ -577,12 +580,15 @@
   function detailShell(title, pill, st, body, actions, hideBack) {
     var head = "";
     if (!hideBack || title || pill) {
-      head = '<div class="detail-head">' +
-        (hideBack ? "" : '<button type="button" class="back-btn" data-act="back" aria-label="Back">' + BACK_ICON + "</button>") +
-        '<div class="detail-titles' + (hideBack ? " no-back" : "") + '">' +
-        (title ? "<h2>" + esc(title) + "</h2>" : "") +
-        (pill ? '<span class="pill">' + esc(pill) + "</span>" : "") +
-        "</div></div>";
+      var titles = (title ? '<span class="detail-title">' + esc(title) + "</span>" : "") +
+        (pill ? '<span class="pill">' + esc(pill) + "</span>" : "");
+      if (hideBack) {
+        head = '<div class="detail-head"><div class="detail-titles no-back">' + titles + "</div></div>";
+      } else {
+        head = '<button type="button" class="detail-head" data-act="back" aria-label="Back">' +
+          '<span class="back-btn" aria-hidden="true">' + BACK_ICON + "</span>" +
+          '<span class="detail-titles">' + titles + "</span></button>";
+      }
     }
     return '<div class="detail-screen">' + head +
       statusBand(st) +
@@ -757,7 +763,7 @@
         '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>') +
       "</div>" +
       '<div class="row-acts">' +
-        '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
+        '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
     return detailShell("Change time", "", null, body, actions, false);
   }
   function sendAccept(o, btn) {
@@ -1166,25 +1172,25 @@
     $("modal-box").classList.add("is-form");
     setTimeout(function () { var m = $("decline-msg"); if (m) m.focus(); }, 0);
   }
-  function sendDecline(btn) {
-    if (btn.dataset.dc === "no") return closeModal();
-    var kind = btn.dataset.kind, id = btn.dataset.id;
-    var msgEl = $("decline-msg");
-    var msg = msgEl ? msgEl.value.trim() : "";
+  function declineRow(kind, id, msg, btn) {
     var isBk = kind === "booking";
     var row = isBk ? findBooking(id) : findOrder(id);
-    if (!row) return closeModal();
-    btn.disabled = true;
+    if (!row) { closeModal(); return; }
+    if (btn) btn.disabled = true;
     if (isBk) markSeen(id);
     var rpc = isBk ? "decline_booking" : "decline_order";
-    var args = isBk ? { booking_id: id, message: msg } : { order_id: id, message: msg };
+    var args = isBk ? { booking_id: id, message: msg || "" } : { order_id: id, message: msg || "" };
     sb.rpc(rpc, args).then(function (r) {
       if (r.error) throw r.error;
-      var out = r.data && r.data[0];
       closeModal();
       toast(isBk ? "Booking declined" : "Order declined");
       refresh();
-    }).catch(function (e) { btn.disabled = false; toast(errMsg(e), true); refresh(); });
+    }).catch(function (e) { if (btn) btn.disabled = false; toast(errMsg(e), true); refresh(); });
+  }
+  function sendDecline(btn) {
+    if (btn.dataset.dc === "no") return closeModal();
+    var msgEl = $("decline-msg");
+    declineRow(btn.dataset.kind, btn.dataset.id, msgEl ? msgEl.value.trim() : "", btn);
   }
 
   function setAccepting(on) {
@@ -1506,7 +1512,10 @@
       if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
       return sendAccept(o, t);
     }
-    if (act === "decline" && (o = findOrder(id))) return openDecline("order", o);
+    if (act === "decline" && (o = findOrder(id))) {
+      confirmBox("Decline this order?", o.customer_name || "", "Decline order", function () { declineRow("order", o.id, ""); });
+      return;
+    }
     if (act === "bk-accept" && (b = findBooking(id))) {
       markSeen(b.id); t.disabled = true;
       return sb.rpc("accept_booking", { booking_id: b.id }).then(function (r) {
