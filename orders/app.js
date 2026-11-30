@@ -519,6 +519,7 @@
     return '<span class="' + cls + (st.kind ? " " + st.kind : "") + '">' + ticks + esc(st.text) + "</span>";
   }
   function orderDay(o) {
+    if (o.ready_at) return dayShort(o.ready_at);
     if (o.pickup_type === "later" && o.pickup_at) return dayShort(o.pickup_at);
     return "ASAP";
   }
@@ -542,6 +543,7 @@
     return "Due " + wk + " " + (p.day || "") + " " + (p.month || "") + ", " + time;
   }
   function orderDue(o) {
+    if (isAsapOrder(o) && !o.ready_at) return "ASAP";
     var when = orderDueAt(o);
     return when ? dueLabel(when) : "";
   }
@@ -695,6 +697,10 @@
     return orderDueAt(o);
   }
   function dueHero(o) {
+    if (isAsapOrder(o) && !o.ready_at) {
+      return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
+        '<div class="due-hero-time">ASAP</div></div>';
+    }
     var when = currentDue(o);
     if (!when) return "";
     var minsLabel = "";
@@ -1533,6 +1539,7 @@
     }
     if (act === "accept" && (o = findOrder(id))) {
       if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
+      if (isAsapOrder(o)) return openAccept(o);
       return sendAccept(o, t);
     }
     if (act === "decline" && (o = findOrder(id))) {
