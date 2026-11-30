@@ -663,6 +663,10 @@
     if (!when) return true;
     return when.getTime() <= earliestDue(o) + 500;
   }
+  function originalDue(o) {
+    if (o && o.status === "new" && isAsapOrder(o)) return new Date(earliestDue(o));
+    return orderDueAt(o);
+  }
   function dueHero(o) {
     var when = currentDue(o);
     if (!when) return "";
@@ -728,19 +732,32 @@
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
     return detailShell(hideBack ? "" : "Pickup", "", null, body, incomingActions(o), hideBack);
   }
+  function timeAdjIcon(plus) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+      (plus ? '<path d="M6 12h12"/><path d="M12 6v12"/>' : '<path d="M6 12h12"/>') +
+      "</svg>";
+  }
   function timeAdjustScreen(o) {
     ensurePendingDue(o);
     var floor = atDueFloor(o);
     var when = currentDue(o);
-    var body = '<div class="due-hero"><div class="due-hero-label">Due</div></div>' +
+    var orig = originalDue(o);
+    var body = '<div class="due-hero"><div class="due-hero-label">Due</div>' +
+      (orig ? '<div class="due-hero-current">Currently ' + esc(fmtTime(orig)) + "</div>" : "") +
+      "</div>" +
       '<div class="time-adj" role="group" aria-label="Change due time">' +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
-          (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">−</button>' +
+          (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
         '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + "</div>" +
-        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">+</button>' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
       "</div>";
+    var blockAccept = o.payment_method === "online" && o.payment_status !== "paid";
     var actions = '<div class="row-acts">' +
-      '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
+      (blockAccept ? '<span class="decide-unpaid">Not paid</span>' :
+        '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>') +
+      "</div>" +
+      '<div class="row-acts">' +
+        '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
     return detailShell("Change time", "", null, body, actions, false);
   }
   function sendAccept(o, btn) {
