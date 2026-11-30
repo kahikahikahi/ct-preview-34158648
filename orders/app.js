@@ -482,7 +482,7 @@
   var TICKS = '<svg class="ticks" viewBox="0 0 28 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M1.6 7.4l3.8 3.8L13.2 2.4"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M11.6 7.4l3.8 3.8L23.2 2.4"/></svg>';
 
   function orderStatus(o) {
-    if (o.status === "new") return { text: "New", kind: "new" };
+    if (o.status === "new") return { text: "Not accepted", kind: "new" };
     if (o.status === "ready") return { text: "Ready", kind: "ok" };
     if (o.status === "accepted" || o.status === "preparing") return { text: "Accepted", kind: "ok" };
     if (o.status === "collected") return { text: "Picked up", kind: "ok" };
