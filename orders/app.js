@@ -48,8 +48,10 @@
     ackOrders: [],
     fromIncoming: false,
     changingTime: false,
+    timeSet: false,
     pendingDue: null,
-    pendingDueId: null
+    pendingDueId: null,
+    pendingDueSaved: null
   };
 
   // ---------- helpers ----------
@@ -697,7 +699,7 @@
     return orderDueAt(o);
   }
   function dueHero(o) {
-    if (isAsapOrder(o) && !o.ready_at) {
+    if (isAsapOrder(o) && !o.ready_at && !state.timeSet) {
       return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
         '<div class="due-hero-time">ASAP</div></div>';
     }
@@ -739,8 +741,10 @@
   function clearIncomingState() {
     state.fromIncoming = false;
     state.changingTime = false;
+    state.timeSet = false;
     state.pendingDue = null;
     state.pendingDueId = null;
+    state.pendingDueSaved = null;
   }
   function ensurePendingDue(o) {
     if (!o) return;
@@ -752,13 +756,23 @@
   function incomingActions(o) {
     var html = '<div class="row-acts incoming-acts">' +
       '<button type="button" class="decide-btn decide-edit" data-act="change-time" data-id="' + o.id + '">Change time</button>';
-    if (!isUnpaidOnline(o)) html += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
+    var showAccept = !isUnpaidOnline(o) && (!isAsapOrder(o) || state.timeSet);
+    if (showAccept) html += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
+  }
+  function asapPresets(o) {
+    if (!isAsapOrder(o) || state.timeSet || isUnpaidOnline(o)) return "";
+    return '<div class="asap-presets" role="group" aria-label="Set pickup time and accept">' +
+      [10, 15, 20, 30].map(function (n) {
+        return '<button type="button" class="asap-preset" data-act="accept-preset" data-mins="' + n +
+          '" data-id="' + o.id + '">' + n + " min</button>";
+      }).join("") +
+      "</div>";
   }
   function incomingOrderDetail(o) {
     ensurePendingDue(o);
     var hideBack = !!state.fromIncoming;
-    var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
+    var body = dueHero(o) + asapPresets(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
     return detailShell(hideBack ? "" : "Pickup", "", orderBands(o), body, incomingActions(o), hideBack);
@@ -788,10 +802,15 @@
       '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
     return detailShell("Change time", "", orderBands(o), body, actions, false);
   }
-  function sendAccept(o, btn) {
+  function setAcceptBusy(btn, on) {
+    if (!btn) return;
+    var row = btn.closest && btn.closest(".asap-presets");
+    var list = row ? row.querySelectorAll("button") : [btn];
+    Array.prototype.forEach.call(list, function (b) { b.disabled = on; });
+  }
+  function sendAcceptMins(o, mins, btn) {
     if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
-    var mins = acceptMinutes(o);
-    if (btn) btn.disabled = true;
+    setAcceptBusy(btn, true);
     sb.rpc("accept_order", { p_order_id: o.id, p_minutes: mins }).then(function (r) {
       if (r.error) throw r.error;
       var row = r.data && r.data[0];
@@ -799,7 +818,10 @@
       state.detail = null;
       toast(o.customer_name + "'s order accepted" + (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : ""));
       refresh();
-    }).catch(function (e) { if (btn) btn.disabled = false; toast(errMsg(e), true); refresh(); });
+    }).catch(function (e) { setAcceptBusy(btn, false); toast(errMsg(e), true); refresh(); });
+  }
+  function sendAccept(o, btn) {
+    sendAcceptMins(o, acceptMinutes(o), btn);
   }
   function orderDetail(o) {
     if (o.status === "new") return incomingOrderDetail(o);
@@ -817,7 +839,7 @@
     }
     actions += '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-print" data-act="reprint" data-id="' + o.id + '">Reprint docket</button></div>';
-    return detailShell("Pickup", "Pickup", orderBands(o), body, actions);
+    return detailShell("Pickup", "", orderBands(o), body, actions);
   }
 
   function bookingDetail(b) {
@@ -1117,57 +1139,7 @@
 
   // ---------- modal ----------
   function openModal(html) { $("modal-box").classList.remove("is-form"); $("modal-box").innerHTML = html; $("modal").hidden = false; }
-  function closeModal() { $("modal").hidden = true; $("modal-box").innerHTML = ""; numpad = null; confirmYes = null; }
-  var numpad = null; // { order, mins: "25", showKeys: bool }
-
-  function openAccept(o) {
-    numpad = { order: o, mins: "", showKeys: o.pickup_type !== "later" };
-    renderNumpad();
-  }
-  var ROW_CHEV = '<svg class="settings-chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>';
-  function renderNumpad() {
-    var o = numpad.order, n = parseInt(numpad.mins, 10), ok = n >= 1 && n <= 300;
-    var pickupBit = o.pickup_type === "later" && o.pickup_at ? "Pickup " + fmtTime(o.pickup_at) : "ASAP";
-    var html = '<div class="modal-body"><h3>Accept order</h3>' +
-      '<p class="sub">' + esc(o.customer_name) + " · " + pickupBit + "</p>";
-    if (o.pickup_type === "later" && !numpad.showKeys) {
-      html += "</div>";
-      html += '<button type="button" class="modal-row" data-np="keys"><span>Change time</span>' + ROW_CHEV + "</button>";
-      html += '<div class="modal-actions"><button type="button" class="btn" data-np="cancel">Cancel</button>' +
-        '<button type="button" class="btn btn-go" data-np="later">Accept</button></div>';
-      openModal(html); return;
-    }
-    if (ok) html += '<p class="sub">Ready at ' + fmtTime(new Date(Date.now() + n * 60000)) + "</p>";
-    html += '<div class="np-display"><span class="np-mins">' + (numpad.mins || "0") + "</span><span class=\"np-unit\">min</span></div>";
-    html += '<div class="np-keys">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) {
-      return '<button type="button" class="btn" data-np="key" data-v="' + k + '">' + k + "</button>";
-    }).join("") + '<button type="button" class="btn" data-np="clear">Clear</button>' +
-      '<button type="button" class="btn" data-np="key" data-v="0">0</button>' +
-      '<button type="button" class="btn" data-np="back" aria-label="Delete">⌫</button></div></div>';
-    html += '<div class="modal-actions"><button type="button" class="btn" data-np="cancel">Cancel</button>' +
-      '<button type="button" class="btn btn-go" data-np="ok"' + (ok ? "" : " disabled") + ">Accept</button></div>";
-    openModal(html);
-  }
-
-  function numpadClick(btn) {
-    var a = btn.dataset.np, v = btn.dataset.v;
-    if (a === "cancel") return closeModal();
-    if (a === "keys") { numpad.showKeys = true; return renderNumpad(); }
-    if (a === "key") { if (numpad.mins.length < 3) numpad.mins = (numpad.mins + v).replace(/^0+/, ""); return renderNumpad(); }
-    if (a === "back") { numpad.mins = numpad.mins.slice(0, -1); return renderNumpad(); }
-    if (a === "clear") { numpad.mins = ""; return renderNumpad(); }
-    if (a === "ok" || a === "later") {
-      var o = numpad.order, mins = a === "later" ? null : parseInt(numpad.mins, 10);
-      btn.disabled = true;
-      sb.rpc("accept_order", { p_order_id: o.id, p_minutes: mins }).then(function (r) {
-        if (r.error) throw r.error;
-        var row = r.data && r.data[0];
-        closeModal();
-        toast(o.customer_name + "'s order accepted" + (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : ""));
-        refresh();
-      }).catch(function (e) { btn.disabled = false; toast(errMsg(e), true); refresh(); });
-    }
-  }
+  function closeModal() { $("modal").hidden = true; $("modal-box").innerHTML = ""; confirmYes = null; }
 
   function confirmBox(title, text, yes, onYes) {
     openModal('<div class="modal-body"><h3>' + esc(title) + '</h3><p class="sub">' + esc(text) + "</p></div>" +
@@ -1418,7 +1390,6 @@
     var t = e.target.closest ? e.target.closest("button, [data-act]") : null;
     if (!t) return;
     if (t.closest && t.closest(".row-acts")) e.stopPropagation();
-    if (t.dataset.np && numpad) return numpadClick(t);
     if (t.dataset.dc) return sendDecline(t);
     if (t.dataset.cf) {
       var fn = confirmYes; confirmYes = null; closeModal();
@@ -1446,6 +1417,15 @@
     if (act === "back") {
       if (state.changingTime) {
         state.changingTime = false;
+        if (state.timeSet && state.pendingDueSaved != null) state.pendingDue = state.pendingDueSaved;
+        else if (!state.timeSet) {
+          var cur = findOrder(state.detail);
+          if (cur && isAsapOrder(cur)) {
+            state.pendingDue = earliestDue(cur);
+            state.pendingDueId = cur.id;
+          }
+        }
+        state.pendingDueSaved = null;
         return render();
       }
       if (state.editing) {
@@ -1480,6 +1460,8 @@
         if (state.pendingDueId !== incoming.id) {
           state.pendingDue = null;
           state.pendingDueId = null;
+          state.timeSet = false;
+          state.pendingDueSaved = null;
         }
         ensurePendingDue(incoming);
       }
@@ -1487,7 +1469,13 @@
     }
     if (act === "change-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
-      ensurePendingDue(o);
+      state.pendingDueSaved = (state.timeSet && state.pendingDueId === o.id) ? state.pendingDue : null;
+      if (!state.timeSet && isAsapOrder(o)) {
+        state.pendingDue = earliestDue(o);
+        state.pendingDueId = o.id;
+      } else {
+        ensurePendingDue(o);
+      }
       state.changingTime = true;
       return render();
     }
@@ -1527,18 +1515,30 @@
       state.detail = id;
       state.fromIncoming = false;
       state.changingTime = false;
+      if (state.pendingDueId !== id) {
+        state.pendingDue = null;
+        state.pendingDueId = null;
+        state.timeSet = false;
+        state.pendingDueSaved = null;
+      }
       if (findBooking(id)) markSeen(id);
       return render();
     }
     if (act === "accept-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
       ensurePendingDue(o);
+      state.timeSet = true;
+      state.pendingDueSaved = null;
       state.changingTime = false;
       return render();
     }
+    if (act === "accept-preset" && (o = findOrder(id))) {
+      if (o.status !== "new") return;
+      var preset = parseInt(t.dataset.mins, 10);
+      if (!(preset >= 1 && preset <= 300)) return;
+      return sendAcceptMins(o, preset, t);
+    }
     if (act === "accept" && (o = findOrder(id))) {
-      if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
-      if (isAsapOrder(o)) return openAccept(o);
       return sendAccept(o, t);
     }
     if (act === "decline" && (o = findOrder(id))) {
