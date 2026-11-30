@@ -296,7 +296,7 @@
 
   // ---------- data ----------
   function awaitingPayment(o) {
-    return o.payment_method === "online" && o.payment_status === "unpaid";
+    return isUnpaidOnline(o);
   }
   function newOrders() {
     return state.orders.filter(function (o) { return o.status === "new" && !awaitingPayment(o); });
@@ -350,6 +350,7 @@
     refreshing = Promise.all([
       sb.from("orders").select("*, order_items(*)")
         .in("status", ["new", "accepted", "preparing", "ready"])
+        .or("payment_method.neq.online,payment_status.eq.paid")
         .order("created_at", { ascending: true }),
       sb.from("bookings").select("*")
         .or("status.eq.pending,and(status.eq.accepted,booking_date.gte." + today + ")")
@@ -358,7 +359,7 @@
     ]).then(function (r) {
       if (r[0].error) throw r[0].error;
       if (r[1].error) throw r[1].error;
-      state.orders = r[0].data || [];
+      state.orders = (r[0].data || []).filter(function (o) { return !isUnpaidOnline(o); });
       state.bookings = r[1].data || [];
       if (!r[2].error && r[2].data) state.accepting = r[2].data.accepting_orders !== false;
       state.loadedOnce = true;
@@ -484,10 +485,19 @@
   function isUnpaidOnline(o) {
     return !!(o && o.payment_method === "online" && o.payment_status !== "paid");
   }
-  function orderBand(o) {
-    if (isUnpaidOnline(o) && o.status !== "cancelled") return { text: "Not paid", kind: "bad" };
-    if (!o || o.status === "new") return null;
-    return orderStatus(o);
+  function isUnpaidCounter(o) {
+    if (!o || o.payment_method === "online") return false;
+    if (o.payment_status === "paid" || o.status === "collected" || o.status === "cancelled") return false;
+    return true;
+  }
+  function orderBands(o) {
+    var bands = [];
+    if (o && o.status !== "new") {
+      var st = orderStatus(o);
+      if (st) bands.push(st);
+    }
+    if (isUnpaidCounter(o)) bands.push({ text: "Not paid", kind: "bad" });
+    return bands;
   }
   function orderStatus(o) {
     if (o.status === "new") return { text: "Not accepted", kind: "new" };
@@ -585,6 +595,11 @@
     var ticks = st.kind === "ok" ? TICKS : "";
     return '<div class="status-band ' + (st.kind || "") + '">' + ticks + esc(st.text) + "</div>";
   }
+  function statusBands(st) {
+    if (!st) return "";
+    var list = Array.isArray(st) ? st : [st];
+    return list.map(statusBand).join("");
+  }
   function detailShell(title, pill, st, body, actions, hideBack) {
     var head = "";
     if (!hideBack || title || pill) {
@@ -599,7 +614,7 @@
       }
     }
     return '<div class="detail-screen">' + head +
-      statusBand(st) +
+      statusBands(st) +
       '<div class="detail-body">' + body + "</div>" +
       (actions ? '<div class="actions detail-actions">' + actions + "</div>" : "") +
       "</div>";
@@ -740,7 +755,7 @@
     var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
-    return detailShell(hideBack ? "" : "Pickup", "", orderBand(o), body, incomingActions(o), hideBack);
+    return detailShell(hideBack ? "" : "Pickup", "", orderBands(o), body, incomingActions(o), hideBack);
   }
   function timeAdjIcon(plus) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
@@ -765,7 +780,7 @@
         '<button type="button" class="decide-btn decide-yes" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button></div>');
     var actions = '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
-    return detailShell("Change time", "", orderBand(o), body, actions, false);
+    return detailShell("Change time", "", orderBands(o), body, actions, false);
   }
   function sendAccept(o, btn) {
     if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
@@ -796,7 +811,7 @@
     }
     actions += '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-print" data-act="reprint" data-id="' + o.id + '">Reprint docket</button></div>';
-    return detailShell("Pickup", "Pickup", orderBand(o), body, actions);
+    return detailShell("Pickup", "Pickup", orderBands(o), body, actions);
   }
 
   function bookingDetail(b) {
@@ -1070,6 +1085,7 @@
     var from = append ? state.dueCollected.length : 0;
     return sb.from("orders").select("*, order_items(*)")
       .eq("status", "collected")
+      .or("payment_method.neq.online,payment_status.eq.paid")
       .order("updated_at", { ascending: false })
       .range(from, from + DUE_PAGE - 1)
       .then(function (r) {
