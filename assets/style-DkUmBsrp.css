@@ -2044,3 +2044,9 @@ html body .bk-panel .bk-field select {
     background-size: 12px 8px !important;
   }
 }
+
+.op-pickup-chosen,.ct-pay-when{margin:12px 0 0;font-size:18px;font-weight:400;line-height:1.4;color:#000}
+.ct-pay-when{margin:0 0 16px}
+@media (prefers-color-scheme: dark){
+  .op-pickup-chosen,.ct-pay-when{color:#eaeaea}
+}

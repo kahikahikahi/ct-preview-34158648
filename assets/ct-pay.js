@@ -191,11 +191,27 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     box = document.createElement("div");
     box.id = "ct-pay";
     box.innerHTML =
+      '<p class="ct-pay-when" id="ct-pay-when"></p>' +
       '<div id="ct-pay-element"></div>' +
       '<p class="ct-pay-msg" id="ct-pay-msg" role="alert"></p>' +
       '<button type="button" class="ct-pay-btn" id="ct-pay-btn">Pay</button>';
     panel.appendChild(box);
     return box;
+  }
+
+  function setPayWhen() {
+    var box = document.getElementById("ct-pay");
+    if (!box) return;
+    var el = document.getElementById("ct-pay-when");
+    if (!el) {
+      el = document.createElement("p");
+      el.id = "ct-pay-when";
+      el.className = "ct-pay-when";
+      box.insertBefore(el, box.firstChild);
+    }
+    var text = typeof window.ctPickupLabel === "string" ? window.ctPickupLabel : "";
+    el.textContent = text;
+    el.hidden = !text;
   }
 
   function setMsg(text) {
@@ -248,6 +264,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     var scroll = document.getElementById("op-scroll");
     if (scroll) scroll.hidden = true;
     box.hidden = false;
+    setPayWhen();
     var btn = document.getElementById("ct-pay-btn");
     if (btn) { btn.disabled = true; if (!btn.textContent) btn.textContent = "Pay"; }
     setMsg("");
