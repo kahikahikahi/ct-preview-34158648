@@ -546,7 +546,21 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   justify-content: center;
   align-items: center;
   gap: 12px;
-  padding: 8px 18px 16px;
+  padding: 8px 18px 8px;
+}
+.time-adj-accept {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 18px 8px;
+  display: flex;
+  justify-content: center;
+}
+.time-adj-accept .decide-btn,
+.time-adj-accept .decide-unpaid {
+  width: 100%;
+  height: 56px;
+  min-height: 56px;
+  flex: none;
 }
 .time-adj-time {
   flex: 1;

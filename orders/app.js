@@ -756,14 +756,14 @@
           (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
         '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + "</div>" +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
-      "</div>";
-    var blockAccept = o.payment_method === "online" && o.payment_status !== "paid";
-    var actions = '<div class="row-acts">' +
-      (blockAccept ? '<span class="decide-unpaid">Not paid</span>' :
-        '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>') +
       "</div>" +
-      '<div class="row-acts">' +
-        '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
+      '<div class="time-adj-accept">' +
+        (o.payment_method === "online" && o.payment_status !== "paid" ?
+          '<span class="decide-unpaid">Not paid</span>' :
+          '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept time">Accept time</button>') +
+      "</div>";
+    var actions = '<div class="row-acts">' +
+      '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
     return detailShell("Change time", "", null, body, actions, false);
   }
   function sendAccept(o, btn) {
