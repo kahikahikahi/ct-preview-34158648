@@ -5,7 +5,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SHOP_EMAIL = "turquoisenz@gmail.com";
-const FROM_HEADER = "Cafe Turquoise <turquoisenz@gmail.com>";
 const SIGN_OFF = "Café Turquoise\n81 Devon Street West, New Plymouth\n06 757 8921";
 
 function serviceKey(): string {
@@ -109,6 +108,28 @@ function rfc2047(subject: string): string {
   return `=?UTF-8?B?${btoa(bin)}?=`;
 }
 
+function quotedPrintable(text: string): string {
+  const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  return lines.map((line) => {
+    const bytes = new TextEncoder().encode(line);
+    let out = "";
+    let col = 0;
+    const emit = (token: string) => {
+      if (col + token.length > 75) {
+        out += "=\r\n";
+        col = 0;
+      }
+      out += token;
+      col += token.length;
+    };
+    for (const b of bytes) {
+      if (b === 9 || (b >= 32 && b <= 126 && b !== 61)) emit(String.fromCharCode(b));
+      else emit("=" + b.toString(16).toUpperCase().padStart(2, "0"));
+    }
+    return out.replace(/[ \t]$/, (m) => "=" + m.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+  }).join("\r\n");
+}
+
 async function sendSmtp(to: string, subject: string, body: string): Promise<void> {
   const user = (Deno.env.get("GMAIL_USER") || "").trim();
   const pass = Deno.env.get("GMAIL_APP_PASSWORD") || "";
@@ -131,18 +152,21 @@ async function sendSmtp(to: string, subject: string, body: string): Promise<void
     await smtpCmd(conn, buf, `MAIL FROM:<${user}>`, 250);
     await smtpCmd(conn, buf, `RCPT TO:<${to}>`, 250);
     await smtpCmd(conn, buf, "DATA", 354);
-    const safeBody = body.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n").replace(/^\./gm, "..");
     const date = new Date().toUTCString();
+    const mid = `<${crypto.randomUUID()}@gmail.com>`;
+    const from = `${rfc2047("Café Turquoise")} <${SHOP_EMAIL}>`;
     const payload =
-      `From: ${FROM_HEADER}\r\n` +
+      `From: ${from}\r\n` +
       `To: ${to}\r\n` +
+      `Reply-To: ${SHOP_EMAIL}\r\n` +
+      `Message-ID: ${mid}\r\n` +
       `Subject: ${rfc2047(subject)}\r\n` +
       `Date: ${date}\r\n` +
       `MIME-Version: 1.0\r\n` +
-      `Content-Type: text/plain; charset=utf-8\r\n` +
-      `Content-Transfer-Encoding: 8bit\r\n` +
+      `Content-Type: text/plain; charset=UTF-8\r\n` +
+      `Content-Transfer-Encoding: quoted-printable\r\n` +
       `\r\n` +
-      `${safeBody}\r\n.\r\n`;
+      `${quotedPrintable(body)}\r\n.\r\n`;
     await conn.write(new TextEncoder().encode(payload));
     const dataReply = await readReply(conn, buf);
     if (dataReply.code !== 250) throw new Error(`SMTP data failed (${dataReply.code})`);
