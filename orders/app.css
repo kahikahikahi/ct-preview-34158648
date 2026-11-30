@@ -494,6 +494,95 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .detail-actions .row-acts { padding: 0 16px 10px; }
 .detail-actions .row-acts + .row-acts { padding-top: 0; }
 
+
+/* Incoming order: due time first, large time adjusters, quiet decline. */
+.detail-titles.no-back { padding-top: 16px; padding-left: 8px; }
+.due-hero {
+  text-align: center;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 8px;
+}
+.due-hero-label {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--mute);
+}
+.due-hero-time {
+  margin: 6px 0 0;
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.due-hero-mins {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.incoming-cust {
+  text-align: center;
+  padding: 18px 0 10px;
+}
+.incoming-name {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.incoming-type {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.incoming-phone {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--mute);
+  text-decoration: none;
+  min-height: 36px;
+  line-height: 36px;
+}
+.incoming-phone:hover, .incoming-phone:active { color: var(--mute); }
+.time-adj {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  padding: 28px 18px 8px;
+}
+.time-adj-btn {
+  box-sizing: border-box;
+  min-width: 88px;
+  min-height: 72px;
+  padding: 0 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #111;
+  color: #fff;
+  font: inherit;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  transition: none;
+}
+.time-adj-btn:hover, .time-adj-btn:active { background: #111; color: #fff; }
+.detail-actions .incoming-acts { justify-content: center; }
+.decide-decline-quiet,
+.decide-decline-quiet:hover,
+.decide-decline-quiet:active {
+  background: transparent;
+  color: var(--mute);
+  width: 100%;
+  flex: 1;
+  font-size: 16px;
+  font-weight: 400;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --ink: #eaeaea;
@@ -556,4 +645,13 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .edit-note { border-bottom-color: #eaeaea; background: #000000; color: #eaeaea; }
   .decide-print, .decide-print:hover, .decide-print:active { color: #eaeaea; background: transparent; }
   button:focus-visible { outline-color: #eaeaea; }
+  .time-adj-btn, .time-adj-btn:hover, .time-adj-btn:active {
+    background: #eaeaea;
+    color: #000000;
+  }
+  .decide-edit, .decide-edit:hover, .decide-edit:active { color: #eaeaea; }
+  .decide-decline-quiet, .decide-decline-quiet:hover, .decide-decline-quiet:active {
+    background: transparent;
+    color: #9a9a9a;
+  }
 }

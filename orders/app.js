@@ -44,7 +44,12 @@
     live: false,
     lastOk: 0,
     seenBookings: loadSeen(),
-    editing: null
+    editing: null,
+    ackOrders: [],
+    fromIncoming: false,
+    changingTime: false,
+    pendingDue: null,
+    pendingDueId: null
   };
 
   // ---------- helpers ----------
@@ -223,9 +228,36 @@
   }
 
   var ringTimer = null, ringKind = "";
+  function stopRing() {
+    clearInterval(ringTimer); ringTimer = null; ringKind = "";
+    if (master && audio) {
+      try {
+        var t = audio.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setValueAtTime(0.0001, t);
+        master.gain.setValueAtTime(1, t + 0.08);
+      } catch (err) {}
+    }
+  }
+  function pruneAckOrders() {
+    var live = {};
+    newOrders().forEach(function (o) { live[o.id] = true; });
+    state.ackOrders = (state.ackOrders || []).filter(function (id) { return live[id]; });
+  }
+  function alertNewOrders() {
+    return newOrders().filter(function (o) { return state.ackOrders.indexOf(o.id) < 0; });
+  }
+  function oldestAlertOrder() {
+    var nw = alertNewOrders();
+    return nw.length ? nw[0] : null;
+  }
+  function ackIncoming(o) {
+    if (o && state.ackOrders.indexOf(o.id) < 0) state.ackOrders.push(o.id);
+    stopRing();
+  }
   function updateRinging() {
     var kind = "";
-    if (newOrders().length) kind = "order";
+    if (alertNewOrders().length) kind = "order";
     else if (unseenBookings().length) kind = "booking";
     if (!state.started) kind = "";
     if (kind === ringKind) return;
@@ -525,11 +557,17 @@
     var ticks = st.kind === "ok" ? TICKS : "";
     return '<div class="status-band ' + (st.kind || "") + '">' + ticks + esc(st.text) + "</div>";
   }
-  function detailShell(title, pill, st, body, actions) {
-    return '<div class="detail-screen"><div class="detail-head">' +
-      '<button type="button" class="back-btn" data-act="back" aria-label="Back">' + BACK_ICON + "</button>" +
-      '<div class="detail-titles"><h2>' + esc(title) + "</h2>" +
-      '<span class="pill">' + esc(pill) + "</span></div></div>" +
+  function detailShell(title, pill, st, body, actions, hideBack) {
+    var head = "";
+    if (!hideBack || title || pill) {
+      head = '<div class="detail-head">' +
+        (hideBack ? "" : '<button type="button" class="back-btn" data-act="back" aria-label="Back">' + BACK_ICON + "</button>") +
+        '<div class="detail-titles' + (hideBack ? " no-back" : "") + '">' +
+        (title ? "<h2>" + esc(title) + "</h2>" : "") +
+        (pill ? '<span class="pill">' + esc(pill) + "</span>" : "") +
+        "</div></div>";
+    }
+    return '<div class="detail-screen">' + head +
       statusBand(st) +
       '<div class="detail-body">' + body + "</div>" +
       (actions ? '<div class="actions detail-actions">' + actions + "</div>" : "") +
@@ -560,9 +598,8 @@
   }
 
   function orderCard(o) {
-    var acts = o.status === "new" ? acceptDecline("order", o.id) : "";
     return '<article class="card">' +
-      summary(o.id, BAG_ICON, orderDay(o), o.customer_name, orderStatus(o), esc(money(o.total_cents)), orderDue(o), acts, payShort(o)) +
+      summary(o.id, BAG_ICON, orderDay(o), o.customer_name, orderStatus(o), esc(money(o.total_cents)), orderDue(o), "", payShort(o)) +
       "</article>";
   }
 
@@ -580,26 +617,105 @@
       "</article>";
   }
 
+  function currentDue(o) {
+    if (o && state.pendingDue && state.pendingDueId === o.id) return new Date(state.pendingDue);
+    return orderDueAt(o);
+  }
+  function dueMins(o) {
+    var when = currentDue(o);
+    if (!when) return PREP_MINUTES;
+    return Math.round((when.getTime() - Date.now()) / 60000);
+  }
+  function dueHero(o) {
+    var when = currentDue(o);
+    if (!when) return "";
+    var mins = dueMins(o);
+    var minsLabel = mins < 1 ? "now" : mins + " min";
+    return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
+      '<div class="due-hero-time">' + esc(fmtTime(when)) + "</div>" +
+      '<div class="due-hero-mins">' + esc(minsLabel) + "</div></div>";
+  }
+  function slimCustomer(o) {
+    var html = '<div class="incoming-cust"><div class="incoming-name">' + esc(o.customer_name) + "</div>" +
+      '<div class="incoming-type">Pickup</div>';
+    if (o.phone) {
+      html += '<a class="incoming-phone" href="' + esc(telHref(o.phone)) + '">' + esc(displayPhone(o.phone)) + "</a>";
+    }
+    return html + "</div>";
+  }
+  function acceptMinutes(o) {
+    if (state.pendingDue && state.pendingDueId === o.id) {
+      var n = dueMins(o);
+      if (n < 1) n = 1;
+      if (n > 300) n = 300;
+      return n;
+    }
+    if (o.pickup_type === "later" && o.pickup_at) return null;
+    return PREP_MINUTES;
+  }
+  function clearIncomingState() {
+    state.fromIncoming = false;
+    state.changingTime = false;
+    state.pendingDue = null;
+    state.pendingDueId = null;
+  }
+  function ensurePendingDue(o) {
+    if (!o) return;
+    if (state.pendingDue && state.pendingDueId === o.id) return;
+    var d = orderDueAt(o);
+    state.pendingDue = d ? d.getTime() : Date.now() + PREP_MINUTES * 60000;
+    state.pendingDueId = o.id;
+  }
+  function incomingActions(o) {
+    var blockAccept = o.payment_method === "online" && o.payment_status !== "paid";
+    var html = '<div class="row-acts incoming-acts">' +
+      '<button type="button" class="decide-btn decide-edit" data-act="change-time" data-id="' + o.id + '">Change time</button>';
+    if (blockAccept) html += '<span class="decide-unpaid">Not paid</span>';
+    else html += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
+    return html + "</div>";
+  }
+  function incomingOrderDetail(o) {
+    var hideBack = !!state.fromIncoming;
+    var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
+      '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
+      '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
+    return detailShell(hideBack ? "" : "Pickup", "", null, body, incomingActions(o), hideBack);
+  }
+  function timeAdjustScreen(o) {
+    var body = dueHero(o) +
+      '<div class="time-adj" role="group" aria-label="Change due time">' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '">−5</button>' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '">+5</button>' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="10" data-id="' + o.id + '">+10</button>' +
+      "</div>";
+    var actions = '<div class="row-acts">' +
+      '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
+    return detailShell("Change time", "", null, body, actions, false);
+  }
+  function sendAccept(o, btn) {
+    if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
+    var mins = acceptMinutes(o);
+    if (btn) btn.disabled = true;
+    sb.rpc("accept_order", { p_order_id: o.id, p_minutes: mins }).then(function (r) {
+      if (r.error) throw r.error;
+      var row = r.data && r.data[0];
+      clearIncomingState();
+      state.detail = null;
+      toast(o.customer_name + "'s order accepted" + (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : ""));
+      refresh();
+    }).catch(function (e) { if (btn) btn.disabled = false; toast(errMsg(e), true); refresh(); });
+  }
   function orderDetail(o) {
+    if (o.status === "new") return incomingOrderDetail(o);
     var st = orderStatus(o);
-    var body = kv("Placed on", esc(fmtStamp(o.created_at)));
+    var body = dueHero(o) + slimCustomer(o) +
+      kv("Placed on", esc(fmtStamp(o.created_at)));
     if (o.accepted_at) body += kv("Accepted on", esc(fmtStamp(o.accepted_at)));
-    if (o.ready_at) body += kv("Ready at", esc(fmtStamp(o.ready_at)), "fulfill");
-    else if (o.pickup_type === "later" && o.pickup_at) body += kv("Fulfillment", esc(fmtStamp(o.pickup_at)), "fulfill");
-    else body += kv("Fulfillment", "ASAP", "fulfill");
-    body += '<div class="rule"></div>' + customerBlock(o.customer_name, o.phone, o.email) +
-      '<div class="rule"></div>' + itemList(o) + noteHtml("Order note", o.notes) +
+    body += itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
     var actions = "";
-    if (o.status === "new") {
-      var blockAccept = o.payment_method === "online" && o.payment_status !== "paid";
-      actions = '<div class="row-acts">';
-      if (blockAccept) actions += '<span class="decide-unpaid">Not paid</span>';
-      else actions += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
-      if (canEditOrder(o)) actions += '<button type="button" class="decide-btn decide-edit" data-act="edit" data-id="' + o.id + '">Edit</button>';
-      actions += '<button type="button" class="decide-btn decide-no" data-act="decline" data-id="' + o.id + '" aria-label="Decline">Decline</button></div>';
-    } else if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") {
+    if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") {
       actions = '<div class="row-acts">' +
         '<button type="button" class="decide-btn decide-yes" data-act="collect" data-id="' + o.id + '">Picked up</button></div>';
     }
@@ -727,7 +843,6 @@
     if (state.detail && !d) { state.detail = null; state.editing = null; }
     document.body.classList.remove("split");
 
-    var oldest = oldestNewOrder();
     if (state.editing) {
       var ed = findOrder(state.detail);
       if (!ed || !canEditOrder(ed)) state.editing = null;
@@ -745,9 +860,32 @@
       }
     }
 
-    // A new order that belongs on New takes over the whole screen until it is
-    // opened, then accepted or declined. Oldest unhandled first.
-    if (oldest && state.detail !== oldest.id) {
+    if (state.changingTime) {
+      var ch = findOrder(state.detail);
+      if (!ch || ch.status !== "new") state.changingTime = false;
+      else {
+        showTakeover(false);
+        $("pane-current").hidden = false;
+        $("pane-settings").hidden = true;
+        if (listEl) listEl.hidden = true;
+        if (detailEl) {
+          detailEl.hidden = false;
+          detailEl.innerHTML = timeAdjustScreen(ch);
+          if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
+        }
+        renderSettings();
+        setConn();
+        updateRinging();
+        return;
+      }
+    }
+
+    pruneAckOrders();
+    var reviewingNew = !!(state.detail && findOrder(state.detail) && findOrder(state.detail).status === "new");
+    var oldest = oldestAlertOrder();
+    // A new unacked order takes over until it is opened. After that, stay on
+    // the order (no way back to the alert). Oldest unacked first.
+    if (oldest && !reviewingNew) {
       state.editing = null;
       showTakeover(true);
       renderSettings();
@@ -816,7 +954,7 @@
 
   function setTab(tab) {
     state.tab = tab;
-    if (tab !== "current") { state.detail = null; state.detailFrom = null; }
+    if (tab !== "current") { state.detail = null; state.detailFrom = null; clearIncomingState(); }
     ["current", "settings"].forEach(function (p) { $("pane-" + p).hidden = p !== tab; });
     if (tab === "settings") { state.settingsView = "main"; refresh(); }
     render();
@@ -1215,9 +1353,14 @@
     }
     var act = t.dataset.act, id = t.dataset.id, o, b;
     if (act === "back") {
+      if (state.changingTime) {
+        state.changingTime = false;
+        return render();
+      }
       if (state.editing) {
         return saveEdit().then(function () { render(); }).catch(function (e) { toast(errMsg(e), true); });
       }
+      clearIncomingState();
       state.detail = null;
       if (state.detailFrom === "due") {
         state.detailFrom = null;
@@ -1227,13 +1370,38 @@
       return render();
     }
     if (act === "view-incoming") {
-      var incoming = oldestNewOrder();
+      var incoming = oldestAlertOrder() || oldestNewOrder();
       if (incoming) {
+        ackIncoming(incoming);
         state.tab = "current";
         state.detail = incoming.id;
         state.detailFrom = null;
         state.editing = null;
+        state.changingTime = false;
+        state.fromIncoming = true;
+        if (state.pendingDueId !== incoming.id) {
+          state.pendingDue = null;
+          state.pendingDueId = null;
+        }
       }
+      return render();
+    }
+    if (act === "change-time" && (o = findOrder(id))) {
+      if (o.status !== "new") return;
+      ensurePendingDue(o);
+      state.changingTime = true;
+      return render();
+    }
+    if (act === "due-adjust" && (o = findOrder(id))) {
+      if (o.status !== "new") return;
+      ensurePendingDue(o);
+      var delta = parseInt(t.dataset.mins, 10) || 0;
+      var next = currentDue(o).getTime() + delta * 60000;
+      var lo = Date.now() + 60000, hi = Date.now() + 300 * 60000;
+      if (next < lo) next = lo;
+      if (next > hi) next = hi;
+      state.pendingDue = next;
+      state.pendingDueId = o.id;
       return render();
     }
     if (act === "edit" && (o = findOrder(id))) {
@@ -1257,12 +1425,14 @@
     if (act === "expand") {
       state.detailFrom = (state.tab === "settings" && state.settingsView === "due") ? "due" : null;
       state.detail = id;
+      state.fromIncoming = false;
+      state.changingTime = false;
       if (findBooking(id)) markSeen(id);
       return render();
     }
     if (act === "accept" && (o = findOrder(id))) {
       if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
-      return openAccept(o);
+      return sendAccept(o, t);
     }
     if (act === "decline" && (o = findOrder(id))) return openDecline("order", o);
     if (act === "bk-accept" && (b = findBooking(id))) {
