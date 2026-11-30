@@ -9,6 +9,12 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
   var fail = "Sorry, that didn't go through. Please try again, or call us on 06 757 8921.";
   var loading = null;
   var mounted = null;
+  var unbindPayBack = function () {};
+  var sessions = {};
+  var visible = null;
+  var cancelQueue = Promise.resolve();
+  var warmed = false;
+  var ignorePop = false;
 
   function money(cents) {
     return "$" + (Math.round(Number(cents)) / 100).toFixed(2);
@@ -26,6 +32,44 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
       document.head.appendChild(s);
     });
     return loading;
+  }
+
+  function addLink(rel, href, attrs) {
+    if (document.querySelector('link[rel="' + rel + '"][href="' + href + '"]')) return;
+    var l = document.createElement("link");
+    l.rel = rel;
+    l.href = href;
+    if (attrs) Object.keys(attrs).forEach(function (k) { l.setAttribute(k, attrs[k]); });
+    document.head.appendChild(l);
+  }
+
+  function preconnectStripe() {
+    addLink("preconnect", "https://js.stripe.com");
+    addLink("preconnect", "https://api.stripe.com");
+    addLink("dns-prefetch", "https://js.stripe.com");
+    addLink("dns-prefetch", "https://api.stripe.com");
+  }
+
+  function warmupFunctions() {
+    if (warmed) return;
+    var api = window.CT_API;
+    if (!api || !api.url || !api.key) return;
+    warmed = true;
+    ["create-payment-intent", "cancel-unpaid-order"].forEach(function (name) {
+      try {
+        fetch(api.url + "/functions/v1/" + name, {
+          method: "POST",
+          headers: { apikey: api.key, "Content-Type": "application/json" },
+          body: "{}"
+        }).catch(function () {});
+      } catch (e) {}
+    });
+  }
+
+  function prefetchPay() {
+    preconnectStripe();
+    loadStripeJs().catch(function () {});
+    warmupFunctions();
   }
 
   function appearance() {
@@ -64,8 +108,6 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     };
   }
 
-  var unbindPayBack = function () {};
-
   function teardown() {
     unbindPayBack();
     unbindPayBack = function () {};
@@ -79,6 +121,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     var scroll = document.getElementById("op-scroll");
     if (scroll) scroll.hidden = false;
     mounted = null;
+    visible = null;
   }
 
   function cancelUnpaidOrder(opts) {
@@ -91,13 +134,54 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
         id: opts.id,
         ref: opts.ref,
         request_id: opts.request_id
-      })
+      }),
+      keepalive: true
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 409) return { ok: true, paid: true, message: (j && j.message) || "" };
+        if (r.status === 404 || r.status === 400) {
+          var msg = (j && j.message) || fail;
+          var err = new Error(msg);
+          err.noRetry = true;
+          throw err;
+        }
         if (!r.ok || !j || j.ok !== true) throw new Error((j && j.message) || fail);
         return j;
       });
     });
+  }
+
+  function cancelWithRetry(opts, attempt) {
+    attempt = attempt || 0;
+    return cancelUnpaidOrder(opts).catch(function (err) {
+      if (err && err.noRetry) throw err;
+      if (attempt >= 4) throw err;
+      var wait = Math.min(8000, 400 * Math.pow(2, attempt));
+      return new Promise(function (res) { setTimeout(res, wait); }).then(function () {
+        return cancelWithRetry(opts, attempt + 1);
+      });
+    });
+  }
+
+  var pendingCancels = {};
+  function enqueueCancel(opts) {
+    if (!opts || !opts.request_id) return cancelQueue;
+    var key = String(opts.request_id);
+    if (pendingCancels[key]) return pendingCancels[key];
+    var work = cancelWithRetry({ id: opts.id, ref: opts.ref, request_id: opts.request_id })
+      .catch(function () { return null; });
+    pendingCancels[key] = work;
+    cancelQueue = cancelQueue.then(function () { return work; }, function () { return work; });
+    return work;
+  }
+
+  function waitPendingCancel() {
+    return cancelQueue.then(function () {}, function () {});
+  }
+
+  function isAbandoned(requestId) {
+    var sess = requestId ? sessions[requestId] : visible;
+    return !!(sess && sess.abandoned);
   }
 
   function ensurePanel() {
@@ -119,15 +203,127 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     if (el) el.textContent = text || "";
   }
 
+  function bindPayBack(sess) {
+    unbindPayBack();
+    ignorePop = false;
+    try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e4) {}
+    function onPop() {
+      if (ignorePop) { ignorePop = false; return; }
+      goBack(sess, true);
+    }
+    function onHeaderBack(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      goBack(sess, false);
+    }
+    var headerBack = document.getElementById("op-x");
+    var headerLabel = headerBack && headerBack.getAttribute("aria-label");
+    if (headerBack) {
+      headerBack.setAttribute("aria-label", "Back to order");
+      headerBack.addEventListener("click", onHeaderBack, true);
+    }
+    window.addEventListener("popstate", onPop);
+    unbindPayBack = function () {
+      window.removeEventListener("popstate", onPop);
+      if (headerBack) {
+        headerBack.removeEventListener("click", onHeaderBack, true);
+        if (headerLabel) headerBack.setAttribute("aria-label", headerLabel);
+        else headerBack.setAttribute("aria-label", "Close order");
+      }
+    };
+  }
+
+  function showShell(requestId) {
+    var sess = requestId && sessions[requestId];
+    if (!sess) {
+      sess = { requestId: requestId || "", abandoned: false, order: null, busy: false };
+      if (requestId) sessions[requestId] = sess;
+    }
+    visible = sess;
+    prefetchPay();
+    var box = ensurePanel();
+    var op = document.querySelector(".op");
+    if (op) op.classList.add("op-step-pay");
+    var scroll = document.getElementById("op-scroll");
+    if (scroll) scroll.hidden = true;
+    box.hidden = false;
+    var btn = document.getElementById("ct-pay-btn");
+    if (btn) { btn.disabled = true; if (!btn.textContent) btn.textContent = "Pay"; }
+    setMsg("");
+    bindPayBack(sess);
+    return sess;
+  }
+
+  function returnToOrder() {
+    if (typeof window.CT_API === "object") window.CT_API.orderBusy = false;
+    teardown();
+  }
+
+  function goBack(sess, fromPop) {
+    if (!sess) sess = visible;
+    if (sess && sess.busy) {
+      if (fromPop) try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e1) {}
+      return;
+    }
+    if (sess) sess.abandoned = true;
+    if (!fromPop) {
+      ignorePop = true;
+      try {
+        if (history.state && history.state.ctPay) history.back();
+      } catch (e2) { ignorePop = false; }
+    }
+    var order = sess && sess.order;
+    returnToOrder();
+    if (order) enqueueCancel(order);
+  }
+
+  function abandonPay(requestId) {
+    var sess = requestId ? sessions[requestId] : visible;
+    if (sess) sess.abandoned = true;
+    if (sess && sess.order) enqueueCancel(sess.order);
+    if (visible && (!requestId || visible === sess || visible.requestId === requestId)) {
+      ignorePop = true;
+      try {
+        if (history.state && history.state.ctPay) history.back();
+      } catch (e) { ignorePop = false; }
+      returnToOrder();
+    }
+  }
+
+  window.ctPrefetchPay = prefetchPay;
+  window.ctShowPayShell = function (requestId) { return showShell(requestId); };
+  window.ctAbandonPay = abandonPay;
+  window.ctHidePayShell = function () { abandonPay(visible && visible.requestId); };
+  window.ctWaitPendingCancel = waitPendingCancel;
+
   window.ctStartOnPagePay = function (opts) {
     opts = opts || {};
     var fallback = typeof opts.fallback === "function" ? opts.fallback : null;
     var pk = (typeof CT_STRIPE_PK === "string" && CT_STRIPE_PK.indexOf("pk_") === 0) ? CT_STRIPE_PK.trim() : "";
-
     var api = window.CT_API;
+    var sess = opts.request_id ? sessions[opts.request_id] : visible;
+    if (!sess) sess = showShell(opts.request_id);
+    sess.order = { id: opts.id, ref: opts.ref, request_id: opts.request_id };
+
+    function bailCancelled() {
+      enqueueCancel(sess.order);
+      if (visible === sess) {
+        ignorePop = true;
+        try { if (history.state && history.state.ctPay) history.back(); } catch (e) { ignorePop = false; }
+        returnToOrder();
+      }
+      if (typeof opts.onBack === "function") opts.onBack();
+      return { cancelled: true };
+    }
+
+    if (sess.abandoned) return Promise.resolve(bailCancelled());
     if (!api || !api.url || !api.key) {
+      abandonPay(opts.request_id);
       return fallback ? fallback() : Promise.reject(new Error(fail));
     }
+
+    prefetchPay();
 
     return fetch(api.url + "/functions/v1/create-payment-intent", {
       method: "POST",
@@ -139,19 +335,25 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
       })
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
+        if (sess.abandoned) return bailCancelled();
         if (!r.ok || !j || !j.client_secret) {
           throw new Error((j && j.message) || fail);
         }
+        sess.order.ref = j.ref || sess.order.ref;
         var usePk = (typeof j.publishable_key === "string" && j.publishable_key.indexOf("pk_") === 0)
           ? j.publishable_key
           : pk;
         if (!usePk) {
-          if (fallback) return fallback();
+          if (fallback) {
+            abandonPay(opts.request_id);
+            return fallback();
+          }
           throw new Error(fail);
         }
         return loadStripeJs().then(function () {
+          if (sess.abandoned) return bailCancelled();
           return new Promise(function (resolve, reject) {
-            teardown();
+            if (sess.abandoned) { resolve(bailCancelled()); return; }
             var box = ensurePanel();
             var op = document.querySelector(".op");
             if (op) op.classList.add("op-step-pay");
@@ -173,80 +375,24 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
 
             var btn = document.getElementById("ct-pay-btn");
             var amount = j.amount != null ? j.amount : opts.total_cents;
-            btn.textContent = "Pay " + money(amount);
-            btn.disabled = true;
+            if (btn) {
+              btn.textContent = "Pay " + money(amount);
+              btn.disabled = true;
+            }
             setMsg("");
-            paymentElement.on("ready", function () { btn.disabled = false; });
+            paymentElement.on("ready", function () {
+              if (sess.abandoned) return;
+              if (btn) btn.disabled = false;
+            });
 
-            var busy = false;
-            var backing = false;
-            var ignorePop = false;
             function finishOk() {
               teardown();
               if (typeof opts.onPaid === "function") opts.onPaid();
               resolve();
             }
-            function returnToOrder() {
-              if (typeof window.CT_API === "object") window.CT_API.orderBusy = false;
-              teardown();
-              if (typeof opts.onBack === "function") opts.onBack();
-              resolve({ cancelled: true });
-            }
-            function goBack(fromPop) {
-              if (backing) return;
-              if (busy) {
-                if (fromPop) try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e1) {}
-                return;
-              }
-              backing = true;
-              setMsg("");
-              cancelUnpaidOrder({
-                id: opts.id,
-                ref: j.ref || opts.ref,
-                request_id: opts.request_id
-              }).then(function () {
-                if (!fromPop) {
-                  ignorePop = true;
-                  try {
-                    if (history.state && history.state.ctPay) history.back();
-                  } catch (e2) { ignorePop = false; }
-                }
-                returnToOrder();
-              }).catch(function (err) {
-                backing = false;
-                if (fromPop) try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e3) {}
-                setMsg((err && err.message) || fail);
-              });
-            }
-            try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e4) {}
-            function onPop() {
-              if (ignorePop) { ignorePop = false; return; }
-              goBack(true);
-            }
-            function onHeaderBack(ev) {
-              ev.preventDefault();
-              ev.stopPropagation();
-              if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-              goBack(false);
-            }
-            var headerBack = document.getElementById("op-x");
-            var headerLabel = headerBack && headerBack.getAttribute("aria-label");
-            if (headerBack) {
-              headerBack.setAttribute("aria-label", "Back to order");
-              headerBack.addEventListener("click", onHeaderBack, true);
-            }
-            window.addEventListener("popstate", onPop);
-            unbindPayBack = function () {
-              window.removeEventListener("popstate", onPop);
-              if (headerBack) {
-                headerBack.removeEventListener("click", onHeaderBack, true);
-                if (headerLabel) headerBack.setAttribute("aria-label", headerLabel);
-                else headerBack.setAttribute("aria-label", "Close order");
-              }
-            };
-            btn.onclick = function () {
-              if (busy || btn.disabled) return;
-              busy = true;
+            if (btn) btn.onclick = function () {
+              if (!btn || sess.busy || btn.disabled || sess.abandoned) return;
+              sess.busy = true;
               btn.disabled = true;
               setMsg("");
               var base = typeof opts.return_base === "string" ? opts.return_base : new URL(".", location.href.split("#")[0]).href;
@@ -257,14 +403,14 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
                 redirect: "if_required"
               }).then(function (result) {
                 if (result.error) {
-                  busy = false;
+                  sess.busy = false;
                   btn.disabled = false;
                   setMsg(result.error.message || fail);
                   return;
                 }
                 finishOk();
               }).catch(function () {
-                busy = false;
+                sess.busy = false;
                 btn.disabled = false;
                 setMsg(fail);
               });
@@ -274,6 +420,45 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
           });
         });
       });
+    }).catch(function (err) {
+      if (sess.abandoned) return { cancelled: true };
+      enqueueCancel(sess.order);
+      abandonPay(opts.request_id);
+      throw err;
     });
   };
+
+  function onPageHide() {
+    Object.keys(sessions).forEach(function (k) {
+      var s = sessions[k];
+      if (s && s.order && s.abandoned) enqueueCancel(s.order);
+    });
+    if (visible && visible.order && visible.abandoned) enqueueCancel(visible.order);
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") onPageHide();
+    });
+    window.addEventListener("pagehide", onPageHide);
+    function watchOverlay() {
+      var op = document.querySelector(".op");
+      if (!op) return false;
+      function maybe() {
+        if (op.classList.contains("op-open")) prefetchPay();
+      }
+      maybe();
+      if (typeof MutationObserver === "function") {
+        new MutationObserver(maybe).observe(op, { attributes: true, attributeFilter: ["class"] });
+      }
+      return true;
+    }
+    if (!watchOverlay()) {
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchOverlay);
+      else setTimeout(watchOverlay, 0);
+      if (typeof MutationObserver === "function") {
+        var boot = new MutationObserver(function () { if (watchOverlay()) boot.disconnect(); });
+        boot.observe(document.documentElement, { childList: true, subtree: true });
+      }
+    }
+  }
 })();
