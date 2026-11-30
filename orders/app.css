@@ -106,8 +106,13 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 }
 .cog-btn:hover, .cog-btn:active { background: transparent; color: var(--ink); }
 .cog-btn svg { width: 28px; height: 28px; display: block; }
-.settings-head { display: flex; align-items: flex-start; padding: 8px 10px 8px 4px; }
-.settings-title { font-size: 24px; font-weight: 400; color: var(--ink); margin: 0; padding: 18px 8px 8px 0; }
+.settings-head, .detail-head {
+  display: flex; align-items: center; gap: 0;
+  padding: 4px 16px 4px 2px; min-height: 64px;
+}
+.settings-title, .detail-titles h2 {
+  font-size: 24px; font-weight: 400; color: var(--ink); margin: 0; padding: 0;
+}
 
 .panes { flex: 1; min-height: 0; background: var(--bg); }
 .pane { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0; }
@@ -189,15 +194,14 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 /* Detail screen */
 #order-detail { padding: 0; min-height: 100%; }
 .detail-screen { background: var(--bg); min-height: 100%; }
-.detail-head { display: flex; align-items: flex-start; gap: 4px; padding: 8px 10px 14px 4px; }
 .back-btn {
-  flex: none; width: 64px; height: 64px; border: 0; background: transparent; color: var(--ink);
+  flex: none; width: 56px; height: 56px; border: 0; background: transparent; color: var(--ink);
   display: flex; align-items: center; justify-content: center; padding: 0;
 }
 .back-btn:hover, .back-btn:active { background: transparent; color: var(--ink); }
 .back-btn svg { width: 28px; height: 28px; display: block; }
-.detail-titles { padding-top: 12px; }
-.detail-titles h2 { font-size: 24px; font-weight: 400; color: var(--ink); }
+.detail-titles { padding: 0; }
+.detail-titles.no-back { padding-left: 14px; }
 .pill {
   display: inline-block; margin-top: 8px; background: #f3f3f3; color: var(--ink);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
@@ -366,8 +370,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 @media (max-width: 960px) {
   .actions.under { margin: 12px 112px 0 16px; }
-  .detail-head { padding: 4px 10px 8px 4px; }
-  .detail-titles { padding-top: 8px; }
   .status-band { padding: 10px 18px; }
   .kv { padding: 8px 0; }
   .cust { padding: 8px 0 4px; }
@@ -378,8 +380,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 
 @media (max-height: 900px) {
-  .detail-head { padding: 4px 10px 8px 4px; }
-  .detail-titles { padding-top: 8px; }
   .status-band { padding: 10px 18px; }
   .kv { padding: 8px 0; }
   .cust { padding: 8px 0 4px; }
@@ -452,32 +452,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 
 
-/* Settings: today's total + print / pause rows */
-.settings-total {
-  padding: 22px 18px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.settings-total-label {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 400;
-  color: var(--mute);
-}
-.settings-total-sum {
-  margin: 4px 0 0;
-  font-size: 36px;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.2;
-  color: var(--ink);
-}
-.settings-total-n {
-  margin: 6px 0 0;
-  font-size: 16px;
-  font-weight: 400;
-  color: var(--ink);
-}
-
+/* Settings rows */
 .decide-print {
   background: transparent;
   border: 0;
@@ -496,7 +471,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 
 /* Incoming order: due time first, large time adjusters, quiet decline. */
-.detail-titles.no-back { padding-top: 16px; padding-left: 8px; }
 .due-hero {
   text-align: center;
   padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 8px;
@@ -549,22 +523,34 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .time-adj {
   display: flex;
   justify-content: center;
-  align-items: stretch;
+  align-items: center;
   gap: 12px;
-  padding: 28px 18px 8px;
+  padding: 8px 18px 16px;
+}
+.time-adj-time {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ink);
 }
 .time-adj-btn {
   box-sizing: border-box;
-  min-width: 88px;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  min-width: 72px;
   min-height: 72px;
-  padding: 0 16px;
+  padding: 0;
   margin: 0;
   border: 0;
   border-radius: 0;
   background: #111;
   color: #fff;
   font: inherit;
-  font-size: 24px;
+  font-size: 40px;
   font-weight: 400;
   line-height: 1;
   -webkit-tap-highlight-color: transparent;

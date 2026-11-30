@@ -77,12 +77,6 @@
     if (!m.sold_out_on) return true;
     return String(m.sold_out_on) === todayNZ();
   }
-  function startOfTodayISO() {
-    var p = nzParts();
-    var off = (p.timeZoneName || "GMT+13:00").replace("GMT", "") || "+00:00";
-    if (!/^[+-]\d{2}:\d{2}$/.test(off)) off = "+13:00";
-    return new Date(p.year + "-" + p.month + "-" + p.day + "T00:00:00" + off).toISOString();
-  }
   function minsFromNow(d) { return Math.round((new Date(d).getTime() - Date.now()) / 60000); }
   function ago(d) {
     var m = -minsFromNow(d);
@@ -383,20 +377,27 @@
   var refreshSoonTimer = null;
   function refreshSoon() { clearTimeout(refreshSoonTimer); refreshSoonTimer = setTimeout(refresh, 250); }
 
-  function loadMenu() {
-    return sb.rpc("expire_sold_out").catch(function () { return null; }).then(function () {
+  function applyMenu(r) {
+    if (r[0].error) throw r[0].error;
+    state.menu = r[0].data || [];
+    state.itemGroups = {};
+    state.menu.forEach(function (m) { state.itemGroups[m.id] = m.option_groups || []; });
+    state.groups = {};
+    (r[1].data || []).forEach(function (g) { state.groups[g.key] = g.name; });
+    renderMenu();
+  }
+  function fetchMenu() {
     return Promise.all([
       sb.from("menu_items").select("id,name,category,price_cents,option_groups,active,sold_out_on,sort").order("sort"),
       sb.from("option_groups").select("key,name")
-    ]);
-    }).then(function (r) {
-      if (r[0].error) throw r[0].error;
-      state.menu = r[0].data || [];
-      state.itemGroups = {};
-      state.menu.forEach(function (m) { state.itemGroups[m.id] = m.option_groups || []; });
-      state.groups = {};
-      (r[1].data || []).forEach(function (g) { state.groups[g.key] = g.name; });
-      renderMenu(); render();
+    ]).then(applyMenu);
+  }
+  // Paint the list first; expire yesterday's sold-out marks in the background
+  // and refresh. Waiting on expire_sold_out left this screen empty and laggy.
+  function loadMenu() {
+    if (state.menu && state.menu.length) renderMenu();
+    return fetchMenu().then(function () {
+      return sb.rpc("expire_sold_out").then(fetchMenu, function () { return null; });
     }).catch(function (e) { toast("Couldn't load the menu: " + errMsg(e), true); });
   }
 
@@ -657,9 +658,10 @@
     if (!when) return PREP_MINUTES;
     return Math.round((when.getTime() - Date.now()) / 60000);
   }
-  function atAsapFloor(o) {
-    if (!isAsapOrder(o)) return false;
-    return currentDue(o).getTime() <= earliestDue(o) + 500;
+  function atDueFloor(o) {
+    var when = currentDue(o);
+    if (!when) return true;
+    return when.getTime() <= earliestDue(o) + 500;
   }
   function dueHero(o) {
     var when = currentDue(o);
@@ -727,13 +729,15 @@
     return detailShell(hideBack ? "" : "Pickup", "", null, body, incomingActions(o), hideBack);
   }
   function timeAdjustScreen(o) {
-    var floor = atAsapFloor(o);
-    var body = dueHero(o) +
+    ensurePendingDue(o);
+    var floor = atDueFloor(o);
+    var when = currentDue(o);
+    var body = '<div class="due-hero"><div class="due-hero-label">Due</div></div>' +
       '<div class="time-adj" role="group" aria-label="Change due time">' +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
-          (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">−5</button>' +
-        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">+5</button>' +
-        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="10" data-id="' + o.id + '" aria-label="10 minutes later">+10</button>' +
+          (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">−</button>' +
+        '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + "</div>" +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">+</button>' +
       "</div>";
     var actions = '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
@@ -970,19 +974,29 @@
     $("settings-menu").hidden = state.settingsView !== "menu";
     $("settings-due").hidden = state.settingsView !== "due";
     var title = $("settings-title");
-    if (title) title.hidden = state.settingsView !== "due";
+    if (title) {
+      if (state.settingsView === "due") {
+        title.hidden = false;
+        title.textContent = "Due";
+      } else if (state.settingsView === "menu") {
+        title.hidden = false;
+        title.textContent = "Edit menu";
+      } else {
+        title.hidden = true;
+      }
+    }
     var more = $("due-more");
     if (more) more.hidden = !(state.settingsView === "due" && state.dueHasMore);
     if (state.settingsView === "due") {
       fill("list-due", dueList().map(dueCard).join(""), "No due orders.");
     }
+    if (state.settingsView === "menu") renderMenu();
     var b = $("stop-btn");
     b.className = "settings-row" + (state.accepting ? "" : " off");
     b.setAttribute("aria-checked", state.accepting ? "true" : "false");
     b.setAttribute("aria-label", state.accepting ? "Receiving orders" : "Resume online orders");
     var lab = $("stop-btn-label");
     if (lab) lab.textContent = state.accepting ? "Receiving orders" : "Resume online orders";
-    if (state.settingsView === "main") loadTodayTotal();
   }
 
   function renderMenu() {
@@ -1311,26 +1325,6 @@
     lines.push("");
     printHtml(docketHtml(lines, big));
   }
-  function loadTodayTotal() {
-    var sumEl = $("today-total-sum"), nEl = $("today-total-n");
-    if (!sumEl || !nEl) return;
-    sb.from("orders").select("id,total_cents,status,payment_status,payment_method,created_at")
-      .eq("payment_method", "online")
-      .eq("payment_status", "paid")
-      .neq("status", "cancelled")
-      .gte("created_at", startOfTodayISO())
-      .then(function (r) {
-        if (r.error) throw r.error;
-        var rows = r.data || [], cents = 0;
-        rows.forEach(function (o) { cents += Number(o.total_cents || 0); });
-        var n = rows.length;
-        sumEl.textContent = money(cents);
-        nEl.textContent = n === 1 ? "1 paid online order" : (n + " paid online orders");
-      }).catch(function () {
-        sumEl.textContent = "—";
-        nEl.textContent = "Couldn't load today's total";
-      });
-  }
   function collectOrder(o) {
     if (!o) return;
     sb.rpc("collect_order", { p_order_id: o.id }).then(function (r) {
@@ -1457,7 +1451,7 @@
       ensurePendingDue(o);
       var delta = parseInt(t.dataset.mins, 10) || 0;
       var next = currentDue(o).getTime() + delta * 60000;
-      var lo = isAsapOrder(o) ? earliestDue(o) : Date.now() + 60000;
+      var lo = earliestDue(o);
       var hi = (o.created_at ? new Date(o.created_at).getTime() : Date.now()) + 300 * 60000;
       if (next < lo) next = lo;
       if (next > hi) next = hi;
