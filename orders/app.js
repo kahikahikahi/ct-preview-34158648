@@ -639,6 +639,7 @@
     return '<span class="' + cls + (st.kind ? " " + st.kind : "") + '">' + ticks + esc(st.text) + "</span>";
   }
   function orderDay(o) {
+    if (isAsapDue(o)) return "ASAP";
     if (o.ready_at) return dayShort(o.ready_at);
     if (o.pickup_type === "later" && o.pickup_at) return dayShort(o.pickup_at);
     return "ASAP";
@@ -663,7 +664,7 @@
     return "Due " + wk + " " + (p.day || "") + " " + (p.month || "") + ", " + time;
   }
   function orderDue(o) {
-    if (isAsapOrder(o) && !o.ready_at) return "ASAP";
+    if (isAsapDue(o)) return "ASAP";
     var when = orderDueAt(o);
     return when ? dueLabel(when) : "";
   }
@@ -779,12 +780,22 @@
   function dueCard(o) {
     var when = orderDueAt(o) || o.updated_at || o.created_at;
     return '<article class="card">' +
-      summary(o.id, BAG_ICON, dayShort(when) || orderDay(o), o.customer_name, orderStatus(o), esc(money(o.total_cents)), orderDue(o), "", payShort(o)) +
+      summary(o.id, BAG_ICON, isAsapDue(o) ? "ASAP" : (dayShort(when) || orderDay(o)), o.customer_name, orderStatus(o), esc(money(o.total_cents)), orderDue(o), "", payShort(o)) +
       "</article>";
   }
 
   function isAsapOrder(o) {
     return !!(o && !(o.pickup_type === "later" && o.pickup_at));
+  }
+  // ASAP accept stores ready_at = now for sorting, but the due time shown is "ASAP".
+  function isAsapDue(o) {
+    if (!isAsapOrder(o)) return false;
+    if (!o.ready_at) return true;
+    if (!o.accepted_at) return false;
+    var ready = new Date(o.ready_at).getTime();
+    var acc = new Date(o.accepted_at).getTime();
+    if (isNaN(ready) || isNaN(acc)) return false;
+    return Math.abs(ready - acc) < 60000;
   }
   // ASAP due time is always 15 minutes after the order was placed.
   function earliestDue(o) {
@@ -817,7 +828,7 @@
     return orderDueAt(o);
   }
   function dueHero(o) {
-    if (isAsapOrder(o) && !o.ready_at && !state.timeSet) {
+    if (isAsapDue(o) && !state.timeSet) {
       return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
         '<div class="due-hero-time">ASAP</div></div>';
     }
@@ -934,7 +945,7 @@
       var row = r.data && r.data[0];
       clearIncomingState();
       state.detail = null;
-      toast(o.customer_name + "'s order accepted" + (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : ""));
+      toast(o.customer_name + "'s order accepted" + (mins === 0 ? ", pickup ASAP" : (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : "")));
       refresh();
     }).catch(function (e) { setAcceptBusy(btn, false); toast(errMsg(e), true); refresh(); });
   }
@@ -1447,6 +1458,7 @@
     return o.payment_status === "paid" ? "Paid at counter" : "Pay at counter";
   }
   function pickupDocketLine(o) {
+    if (isAsapDue(o)) return "PICKUP  ASAP";
     if (o.pickup_type === "later" && o.pickup_at) return "PICKUP  " + fmtTime(o.pickup_at);
     if (o.ready_at) return "PICKUP  " + fmtTime(o.ready_at);
     return "PICKUP  ASAP";
