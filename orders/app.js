@@ -481,6 +481,14 @@
   var BACK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-8 7 8 7"/></svg>';
   var TICKS = '<svg class="ticks" viewBox="0 0 28 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M1.6 7.4l3.8 3.8L13.2 2.4"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M11.6 7.4l3.8 3.8L23.2 2.4"/></svg>';
 
+  function isUnpaidOnline(o) {
+    return !!(o && o.payment_method === "online" && o.payment_status !== "paid");
+  }
+  function orderBand(o) {
+    if (isUnpaidOnline(o) && o.status !== "cancelled") return { text: "Not paid", kind: "bad" };
+    if (!o || o.status === "new") return null;
+    return orderStatus(o);
+  }
   function orderStatus(o) {
     if (o.status === "new") return { text: "Not accepted", kind: "new" };
     if (o.status === "ready") return { text: "Ready", kind: "ok" };
@@ -612,11 +620,9 @@
     var d = kind === "booking" ? "bk-decline" : "decline";
     var a = kind === "booking" ? "bk-accept" : "accept";
     var o = kind === "order" ? findOrder(id) : null;
-    var blockAccept = !!(o && o.payment_method === "online" && o.payment_status !== "paid");
     var html = '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-no" data-act="' + d + '" data-id="' + id + '" aria-label="Decline">Decline</button>';
-    if (blockAccept) html += '<span class="decide-unpaid">Not paid</span>';
-    else html += '<button type="button" class="decide-btn decide-yes" data-act="' + a + '" data-id="' + id + '" aria-label="Accept">Accept</button>';
+    if (!isUnpaidOnline(o)) html += '<button type="button" class="decide-btn decide-yes" data-act="' + a + '" data-id="' + id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
   }
 
@@ -723,11 +729,9 @@
     state.pendingDueId = o.id;
   }
   function incomingActions(o) {
-    var blockAccept = o.payment_method === "online" && o.payment_status !== "paid";
     var html = '<div class="row-acts incoming-acts">' +
       '<button type="button" class="decide-btn decide-edit" data-act="change-time" data-id="' + o.id + '">Change time</button>';
-    if (blockAccept) html += '<span class="decide-unpaid">Not paid</span>';
-    else html += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
+    if (!isUnpaidOnline(o)) html += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
   }
   function incomingOrderDetail(o) {
@@ -736,7 +740,7 @@
     var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
-    return detailShell(hideBack ? "" : "Pickup", "", null, body, incomingActions(o), hideBack);
+    return detailShell(hideBack ? "" : "Pickup", "", orderBand(o), body, incomingActions(o), hideBack);
   }
   function timeAdjIcon(plus) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
@@ -757,14 +761,11 @@
         '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + "</div>" +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
       "</div>" +
-      '<div class="time-adj-accept">' +
-        (o.payment_method === "online" && o.payment_status !== "paid" ?
-          '<span class="decide-unpaid">Not paid</span>' :
-          '<button type="button" class="decide-btn decide-yes" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button>') +
-      "</div>";
+      (isUnpaidOnline(o) ? "" : '<div class="time-adj-accept">' +
+        '<button type="button" class="decide-btn decide-yes" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button></div>');
     var actions = '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
-    return detailShell("Change time", "", null, body, actions, false);
+    return detailShell("Change time", "", orderBand(o), body, actions, false);
   }
   function sendAccept(o, btn) {
     if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
@@ -795,7 +796,7 @@
     }
     actions += '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-print" data-act="reprint" data-id="' + o.id + '">Reprint docket</button></div>';
-    return detailShell("Pickup", "Pickup", st, body, actions);
+    return detailShell("Pickup", "Pickup", orderBand(o), body, actions);
   }
 
   function bookingDetail(b) {
