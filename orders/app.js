@@ -760,7 +760,7 @@
       '<div class="time-adj-accept">' +
         (o.payment_method === "online" && o.payment_status !== "paid" ?
           '<span class="decide-unpaid">Not paid</span>' :
-          '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept time">Accept time</button>') +
+          '<button type="button" class="decide-btn decide-yes" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button>') +
       "</div>";
     var actions = '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
@@ -1506,6 +1506,12 @@
       state.fromIncoming = false;
       state.changingTime = false;
       if (findBooking(id)) markSeen(id);
+      return render();
+    }
+    if (act === "accept-time" && (o = findOrder(id))) {
+      if (o.status !== "new") return;
+      ensurePendingDue(o);
+      state.changingTime = false;
       return render();
     }
     if (act === "accept" && (o = findOrder(id))) {
