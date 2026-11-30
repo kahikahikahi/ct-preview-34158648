@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(sbUrl, sbKey, { auth: { persistSession: false, autoRefreshToken: false } });
     let q = supabase
       .from("orders")
-      .select("id, ref, request_id, email, payment_method, payment_status, payment_ref, status, total_cents, order_items(id, line_cents)")
+      .select("id, ref, request_id, email, email_receipt, payment_method, payment_status, payment_ref, status, total_cents, order_items(id, line_cents)")
       .eq("request_id", requestId);
     q = id ? q.eq("id", id) : q.eq("ref", ref);
     const { data: order, error } = await q.maybeSingle();
@@ -113,8 +113,8 @@ Deno.serve(async (req) => {
         amount,
         currency: "nzd",
         automatic_payment_methods: { enabled: true },
-        description: "Café Turquoise order " + order.ref,
-        receipt_email: order.email || undefined,
+        description: "Café Turquoise order",
+        receipt_email: order.email_receipt === false ? undefined : (order.email || undefined),
         metadata: {
           order_id: order.id,
           order_ref: order.ref,

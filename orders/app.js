@@ -1340,12 +1340,11 @@
     lines.push(docketCenter("Café Turquoise", cols));
     lines.push("");
     big.push(lines.length);
-    lines.push(o.ref || "");
+    lines.push(o.customer_name || "");
     lines.push("");
     big.push(lines.length);
     lines.push(pickupDocketLine(o));
     lines.push("");
-    lines.push(o.customer_name || "");
     if (o.phone) lines.push(displayPhone(o.phone));
     lines.push(payPlain(o));
     lines.push(new Array(cols + 1).join("-"));

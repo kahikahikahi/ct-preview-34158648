@@ -1878,7 +1878,8 @@ html body .op.op-step-pay #op-scroll { display: none !important; }
   font-weight: 400;
   line-height: 1.4;
 }
-.ct-pay-btn {
+html body #ct-pay .ct-pay-btn,
+html body .ct-pay-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1889,7 +1890,8 @@ html body .op.op-step-pay #op-scroll { display: none !important; }
   border: 0;
   border-radius: 0;
   background: #000000;
-  color: #ffffff;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
   font-family: Arial, Helvetica, sans-serif;
   font-size: 18px;
   font-weight: 400;
@@ -1898,23 +1900,32 @@ html body .op.op-step-pay #op-scroll { display: none !important; }
   box-shadow: none;
   appearance: none;
   -webkit-appearance: none;
+  opacity: 1;
   cursor: pointer;
 }
-.ct-pay-btn:hover,
-.ct-pay-btn:focus,
-.ct-pay-btn:focus-visible {
+html body #ct-pay .ct-pay-btn:hover,
+html body #ct-pay .ct-pay-btn:focus,
+html body #ct-pay .ct-pay-btn:focus-visible,
+html body .ct-pay-btn:hover,
+html body .ct-pay-btn:focus,
+html body .ct-pay-btn:focus-visible {
   background: #000000;
-  color: #ffffff;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
   box-shadow: none;
   outline: 2px solid #000000;
   outline-offset: 2px;
   filter: none;
+  opacity: 1;
 }
-.ct-pay-btn:disabled {
+html body #ct-pay .ct-pay-btn:disabled,
+html body .ct-pay-btn:disabled {
   background: #c8c8c8;
-  color: #ffffff;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
   cursor: default;
   outline: none;
+  opacity: 1;
 }
 @media (prefers-color-scheme: dark) {
   #ct-pay {
@@ -1922,21 +1933,56 @@ html body .op.op-step-pay #op-scroll { display: none !important; }
     color: #eaeaea;
   }
   .ct-pay-msg { color: #eaeaea; }
-  .ct-pay-btn {
-    background: #eaeaea;
-    color: #000000;
+  html body #ct-pay .ct-pay-btn,
+  html body .ct-pay-btn {
+    background: #000000;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
   }
-  .ct-pay-btn:hover,
-  .ct-pay-btn:focus,
-  .ct-pay-btn:focus-visible {
-    background: #eaeaea;
-    color: #000000;
+  html body #ct-pay .ct-pay-btn:hover,
+  html body #ct-pay .ct-pay-btn:focus,
+  html body #ct-pay .ct-pay-btn:focus-visible,
+  html body .ct-pay-btn:hover,
+  html body .ct-pay-btn:focus,
+  html body .ct-pay-btn:focus-visible {
+    background: #000000;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     outline-color: #eaeaea;
   }
-  .ct-pay-btn:disabled {
+  html body #ct-pay .ct-pay-btn:disabled,
+  html body .ct-pay-btn:disabled {
     background: #2a2a2a;
-    color: #9a9a9a;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
   }
+}
+
+html body .op .op-email-receipt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+html body .op .op-email-receipt input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 0;
+  accent-color: #000;
+}
+html body .op .op-confirm .op-receipt-note {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  margin: 8px 0 0;
 }
 
 /* Customer form fields: flat visible fills (order + booking) */

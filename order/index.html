@@ -31,7 +31,6 @@
       font-weight: 400;
     }
     p { margin: 0 0 16px; }
-    .ref { font-size: 1.35rem; letter-spacing: .04em; margin: 8px 0 20px; }
     a, a:visited, a:hover, a:active {
       color: #000;
       text-decoration: underline;
@@ -71,6 +70,7 @@
     (function () {
       var params = new URLSearchParams(location.search);
       var ref = (params.get("ref") || "").trim();
+      var id = (params.get("id") || "").trim();
       var cancelled = params.get("cancelled") === "1";
       var rid = (params.get("rid") || "").trim();
       var sessionId = (params.get("session_id") || "").trim();
@@ -85,17 +85,12 @@
           return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
         });
       }
-      function refLine() {
-        return ref ? '<div class="ref">#' + escape(ref) + "</div>" : "";
-      }
-
       if (cancelled) {
         el.innerHTML =
           "<h1>Payment cancelled</h1>" +
-          refLine() +
           "<p>Your order is not paid. You can try again, or call us on <a href=\"tel:+6467578921\">06 757 8921</a>.</p>" +
           '<div class="act">' +
-          (rid && ref ? '<button type="button" id="retry">Try paying again</button>' : "") +
+          (rid && (id || ref) ? '<button type="button" id="retry">Try paying again</button>' : "") +
           '<a href="../">Back to Café Turquoise</a>' +
           "</div>" +
           '<p class="msg" id="msg"></p>';
@@ -108,7 +103,7 @@
             fetch(api + "/functions/v1/create-checkout", {
               method: "POST",
               headers: { apikey: key, "Content-Type": "application/json" },
-              body: JSON.stringify({ ref: ref, request_id: rid, return_base: base })
+              body: JSON.stringify({ id: id || undefined, ref: ref || undefined, request_id: rid, return_base: base })
             }).then(function (r) {
               return r.json().catch(function () { return {}; }).then(function (j) {
                 if (!r.ok || !j || !j.url) throw new Error((j && j.message) || "Sorry, that didn't go through. Please try again, or call us on 06 757 8921.");
@@ -126,16 +121,14 @@
       if (redirectStatus === "failed" || redirectStatus === "canceled") {
         el.innerHTML =
           "<h1>Payment not completed</h1>" +
-          refLine() +
           "<p>Your order is not paid. You can try again from the order page, or call us on <a href=\"tel:+6467578921\">06 757 8921</a>.</p>" +
           '<p class="act"><a href="../">Back to Café Turquoise</a></p>';
         return;
       }
 
-      if (sessionId || paymentIntent || ref) {
+      if (sessionId || paymentIntent || ref || id) {
         el.innerHTML =
           "<h1>Payment received</h1>" +
-          refLine() +
           "<p>Thank you. We’re confirming your payment and the café will start preparing your order.</p>" +
           "<p>Pickup is from 81 Devon Street West, New Plymouth.</p>" +
           '<p class="act"><a href="../">Back to Café Turquoise</a></p>';

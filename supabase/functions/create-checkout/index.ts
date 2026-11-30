@@ -122,20 +122,20 @@ Deno.serve(async (req) => {
           price_data: {
             currency: "nzd",
             unit_amount: Number(order.total_cents),
-            product_data: { name: `Café Turquoise order ${order.ref}` },
+            product_data: { name: "Café Turquoise order" },
           },
         }]
     );
 
     const base = allowedReturnBase(payload.return_base);
     const rid = encodeURIComponent(requestId);
-    const oref = encodeURIComponent(order.ref);
+    const oid = encodeURIComponent(order.id);
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items,
-      success_url: `${base}order/?ref=${oref}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${base}order/?ref=${oref}&cancelled=1&rid=${rid}`,
+      success_url: `${base}order/?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${base}order/?cancelled=1&rid=${rid}&id=${oid}`,
       customer_email: order.email || undefined,
       client_reference_id: order.id,
       metadata: { order_id: order.id, order_ref: order.ref },

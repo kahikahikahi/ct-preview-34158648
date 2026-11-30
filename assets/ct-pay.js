@@ -413,7 +413,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
               btn.disabled = true;
               setMsg("");
               var base = typeof opts.return_base === "string" ? opts.return_base : new URL(".", location.href.split("#")[0]).href;
-              var returnUrl = new URL("order/?ref=" + encodeURIComponent(j.ref || opts.ref || ""), base).href;
+              var returnUrl = new URL("order/", base).href;
               stripe.confirmPayment({
                 elements: elements,
                 confirmParams: { return_url: returnUrl },
