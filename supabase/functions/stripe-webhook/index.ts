@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     async function markPaid(orderId: string, paymentRef?: string) {
       const patch: Record<string, string> = { payment_status: "paid" };
       if (paymentRef) patch.payment_ref = paymentRef;
-      const { error } = await supabase.from("orders").update(patch).eq("id", orderId).neq("payment_status", "paid");
+      const { error } = await supabase.from("orders").update(patch).eq("id", orderId).neq("payment_status", "paid").neq("status", "cancelled");
       return error;
     }
 

@@ -64,7 +64,11 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     };
   }
 
+  var unbindPayBack = function () {};
+
   function teardown() {
+    unbindPayBack();
+    unbindPayBack = function () {};
     if (mounted && mounted.element && mounted.element.unmount) {
       try { mounted.element.unmount(); } catch (e) {}
     }
@@ -75,6 +79,25 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     var scroll = document.getElementById("op-scroll");
     if (scroll) scroll.hidden = false;
     mounted = null;
+  }
+
+  function cancelUnpaidOrder(opts) {
+    var api = window.CT_API;
+    if (!api || !api.url || !api.key) return Promise.reject(new Error(fail));
+    return fetch(api.url + "/functions/v1/cancel-unpaid-order", {
+      method: "POST",
+      headers: { apikey: api.key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: opts.id,
+        ref: opts.ref,
+        request_id: opts.request_id
+      })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j || j.ok !== true) throw new Error((j && j.message) || fail);
+        return j;
+      });
+    });
   }
 
   function ensurePanel() {
@@ -156,11 +179,71 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
             paymentElement.on("ready", function () { btn.disabled = false; });
 
             var busy = false;
+            var backing = false;
+            var ignorePop = false;
             function finishOk() {
               teardown();
               if (typeof opts.onPaid === "function") opts.onPaid();
               resolve();
             }
+            function returnToOrder() {
+              if (typeof window.CT_API === "object") window.CT_API.orderBusy = false;
+              teardown();
+              if (typeof opts.onBack === "function") opts.onBack();
+              resolve({ cancelled: true });
+            }
+            function goBack(fromPop) {
+              if (backing) return;
+              if (busy) {
+                if (fromPop) try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e1) {}
+                return;
+              }
+              backing = true;
+              setMsg("");
+              cancelUnpaidOrder({
+                id: opts.id,
+                ref: j.ref || opts.ref,
+                request_id: opts.request_id
+              }).then(function () {
+                if (!fromPop) {
+                  ignorePop = true;
+                  try {
+                    if (history.state && history.state.ctPay) history.back();
+                  } catch (e2) { ignorePop = false; }
+                }
+                returnToOrder();
+              }).catch(function (err) {
+                backing = false;
+                if (fromPop) try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e3) {}
+                setMsg((err && err.message) || fail);
+              });
+            }
+            try { history.pushState({ ctPay: 1 }, "", "#order"); } catch (e4) {}
+            function onPop() {
+              if (ignorePop) { ignorePop = false; return; }
+              goBack(true);
+            }
+            function onHeaderBack(ev) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+              goBack(false);
+            }
+            var headerBack = document.getElementById("op-x");
+            var headerLabel = headerBack && headerBack.getAttribute("aria-label");
+            if (headerBack) {
+              headerBack.setAttribute("aria-label", "Back to order");
+              headerBack.addEventListener("click", onHeaderBack, true);
+            }
+            window.addEventListener("popstate", onPop);
+            unbindPayBack = function () {
+              window.removeEventListener("popstate", onPop);
+              if (headerBack) {
+                headerBack.removeEventListener("click", onHeaderBack, true);
+                if (headerLabel) headerBack.setAttribute("aria-label", headerLabel);
+                else headerBack.setAttribute("aria-label", "Close order");
+              }
+            };
             btn.onclick = function () {
               if (busy || btn.disabled) return;
               busy = true;
