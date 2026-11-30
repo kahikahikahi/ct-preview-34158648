@@ -8,6 +8,18 @@
   var SUPABASE_KEY = "sb_publishable_aXCPQakkbNccpChsgDGfWw_4XqKNZ2H";
   var TZ = "Pacific/Auckland";
   var POLL_MS = 30000;
+  var DEFAULT_HOURS = {
+    Mon: [[660, 900], [990, 1260]],
+    Tue: [[660, 900], [990, 1260]],
+    Wed: [[660, 900], [990, 1260]],
+    Thu: [[660, 900], [990, 1260]],
+    Fri: [[660, 1260]],
+    Sat: [[660, 1260]],
+    Sun: [[660, 1260]]
+  };
+  var VOLUME_KEY = "ct-alert-volume";
+  var PAGES = ["current", "menu", "history", "printers", "settings"];
+  var PAGE_TITLE = { current: "Orders", menu: "Menu", history: "History", printers: "Printers", settings: "Settings" };
   var PREP_MINUTES = 15;
   var QUICK_MINUTES = [10, 15, 20, 30, 45];
 
@@ -28,8 +40,14 @@
     tab: "current",
     expanded: {},
     detail: null,
-    settingsView: "main",
     accepting: true,
+    pauseUntil: null,
+    hours: null,
+    closedOn: null,
+    closeEarlyOn: null,
+    closeEarlyMin: null,
+    volume: 100,
+    drawerOpen: false,
     orders: [],
     bookings: [],
     dueCollected: [],
@@ -53,6 +71,11 @@
     pendingDueId: null,
     pendingDueSaved: null
   };
+  try {
+    var vol0 = Number(localStorage.getItem(VOLUME_KEY));
+    if (isFinite(vol0)) state.volume = Math.max(0, Math.min(100, vol0));
+  } catch (eVol) {}
+
 
   // ---------- helpers ----------
   function $(id) { return document.getElementById(id); }
@@ -153,8 +176,103 @@
 
   function show(screen) {
     ["login", "denied", "app"].forEach(function (s) { $("screen-" + s).hidden = s !== screen; });
-    if (screen !== "app") showTakeover(false);
+    if (screen !== "app") { closeNav(); showTakeover(false); }
   }
+
+  function alertGain() { return Math.max(0, Math.min(100, Number(state.volume) || 0)) / 100; }
+  function setAlertVolume(v) {
+    state.volume = Math.max(0, Math.min(100, Number(v) || 0));
+    try { localStorage.setItem(VOLUME_KEY, String(state.volume)); } catch (e) {}
+    if (master && audio) {
+      try { master.gain.setValueAtTime(Math.max(0.0001, alertGain()), audio.currentTime); } catch (err) {}
+    }
+  }
+  function testSound() {
+    unlockAudio(true);
+    if (!audio) { toast("Couldn't play the alert sound.", true); return; }
+    ringOrder();
+  }
+  function isAccepting() {
+    if (!state.accepting) return false;
+    if (state.pauseUntil && new Date(state.pauseUntil).getTime() > Date.now()) return false;
+    return true;
+  }
+  function applyShopSettings(row) {
+    if (!row) return;
+    state.accepting = row.accepting_orders !== false;
+    state.pauseUntil = row.pause_until || null;
+    state.hours = row.hours && typeof row.hours === "object" ? row.hours : (state.hours || DEFAULT_HOURS);
+    state.closedOn = row.closed_on || null;
+    state.closeEarlyOn = row.close_early_on || null;
+    state.closeEarlyMin = row.close_early_min == null ? null : Number(row.close_early_min);
+    schedulePauseTick();
+  }
+  var pauseTick = null;
+  function schedulePauseTick() {
+    clearTimeout(pauseTick); pauseTick = null;
+    if (!state.pauseUntil) return;
+    var ms = new Date(state.pauseUntil).getTime() - Date.now();
+    if (ms <= 0) { if (state.started) render(); return; }
+    pauseTick = setTimeout(function () { pauseTick = null; if (state.started) { setConn(); render(); } }, Math.min(ms + 50, 60000));
+  }
+  function hoursOf(day) {
+    var h = state.hours || DEFAULT_HOURS;
+    return (h && h[day] && h[day].length) ? h[day] : (DEFAULT_HOURS[day] || []);
+  }
+  function minToClock(m) {
+    var h = Math.floor(m / 60), mm = m % 60;
+    return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+  }
+  function clockToMin(s) {
+    var a = String(s || "").split(":");
+    var h = parseInt(a[0], 10), m = parseInt(a[1] || "0", 10);
+    if (isNaN(h) || isNaN(m)) return null;
+    return h * 60 + m;
+  }
+  function fmtHourRange(win) {
+    return fmtMins(win[0]) + "–" + fmtMins(win[1]);
+  }
+  function fmtMins(m) {
+    m = Math.max(0, Math.min(1439, Number(m) || 0));
+    var h = Math.floor(m / 60), mm = m % 60, ap = h >= 12 ? "pm" : "am";
+    h = h % 12 || 12;
+    return h + ":" + String(mm).padStart(2, "0") + " " + ap;
+  }
+
+  function openNav() {
+    var app = $("screen-app");
+    if (!app) return;
+    state.drawerOpen = true;
+    app.classList.add("nav-open");
+    var btn = $("nav-btn");
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    paintNav();
+  }
+  function closeNav() {
+    var app = $("screen-app");
+    state.drawerOpen = false;
+    if (app) app.classList.remove("nav-open");
+    var btn = $("nav-btn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  function toggleNav() { if (state.drawerOpen) closeNav(); else openNav(); }
+  function paintNav() {
+    document.querySelectorAll(".nav-item[data-nav]").forEach(function (el) {
+      var tab = el.getAttribute("data-nav");
+      if (tab === "logout") { el.classList.remove("is-current"); return; }
+      el.classList.toggle("is-current", tab === state.tab);
+    });
+  }
+  function showPanes() {
+    PAGES.forEach(function (p) {
+      var el = $("pane-" + p);
+      if (el) el.hidden = p !== state.tab;
+    });
+    var title = $("page-title");
+    if (title) title.textContent = PAGE_TITLE[state.tab] || "Orders";
+    paintNav();
+  }
+
 
   // ---------- sound (Web Audio, no files) ----------
   var audio = null, master = null, audioUnlockBound = false, takeoverUnlockOnly = false;
@@ -191,7 +309,7 @@
     if (!audio) {
       audio = new AC();
       var comp = audio.createDynamicsCompressor();
-      master = audio.createGain(); master.gain.value = 1;
+      master = audio.createGain(); master.gain.value = Math.max(0.0001, alertGain());
       master.connect(comp); comp.connect(audio.destination);
     }
     function after(ok) {
@@ -245,7 +363,7 @@
         var t = audio.currentTime;
         master.gain.cancelScheduledValues(t);
         master.gain.setValueAtTime(0.0001, t);
-        master.gain.setValueAtTime(1, t + 0.08);
+        master.gain.setValueAtTime(Math.max(0.0001, alertGain()), t + 0.08);
       } catch (err) {}
     }
   }
@@ -357,13 +475,13 @@
       sb.from("bookings").select("*")
         .or("status.eq.pending,and(status.eq.accepted,booking_date.gte." + today + ")")
         .order("booking_date", { ascending: true }).order("booking_time", { ascending: true }),
-      sb.from("shop_settings").select("accepting_orders").eq("id", 1).maybeSingle()
+      sb.from("shop_settings").select("accepting_orders,pause_until,hours,closed_on,close_early_on,close_early_min").eq("id", 1).maybeSingle()
     ]).then(function (r) {
       if (r[0].error) throw r[0].error;
       if (r[1].error) throw r[1].error;
       state.orders = (r[0].data || []).filter(function (o) { return !isUnpaidOnline(o); });
       state.bookings = r[1].data || [];
-      if (!r[2].error && r[2].data) state.accepting = r[2].data.accepting_orders !== false;
+      if (!r[2].error && r[2].data) applyShopSettings(r[2].data);
       state.loadedOnce = true;
       state.lastOk = Date.now();
       noteReachOk();
@@ -447,7 +565,7 @@
     // Show Live (or Not receiving orders) straight away, including while realtime is connecting.
     // "No internet" only after a real offline event or 20s of failed requests. No other status text.
     if (isUnreachable()) { c.className = "conn bad"; c.textContent = "No internet"; return; }
-    if (!state.accepting) { c.className = "conn bad"; c.textContent = "Not receiving orders"; return; }
+    if (!isAccepting()) { c.className = "conn bad"; c.textContent = "Not receiving orders"; return; }
     c.className = "conn ok"; c.textContent = "OPEN";
   }
 
@@ -919,8 +1037,8 @@
     var o = findOrder(state.detail);
     var detailEl = $("order-detail"), listEl = $("orders-list");
     if (!o || !state.editing || !detailEl) return;
-    $("pane-current").hidden = false;
-    $("pane-settings").hidden = true;
+    state.tab = "current";
+    showPanes();
     if (listEl) listEl.hidden = true;
     detailEl.hidden = false;
     detailEl.innerHTML = orderEdit(o);
@@ -971,12 +1089,12 @@
       if (!ed || !canEditOrder(ed)) state.editing = null;
       else {
         showTakeover(false);
-        $("pane-current").hidden = false;
-        $("pane-settings").hidden = true;
+        state.tab = "current";
+        showPanes();
         if (listEl) listEl.hidden = true;
         if (detailEl) detailEl.hidden = false;
         if (!$("order-edit") && !$("edit-order-notes")) paintEdit();
-        renderSettings();
+        renderPages();
         setConn();
         updateRinging();
         return;
@@ -988,15 +1106,15 @@
       if (!ch || ch.status !== "new") state.changingTime = false;
       else {
         showTakeover(false);
-        $("pane-current").hidden = false;
-        $("pane-settings").hidden = true;
+        state.tab = "current";
+        showPanes();
         if (listEl) listEl.hidden = true;
         if (detailEl) {
           detailEl.hidden = false;
           detailEl.innerHTML = timeAdjustScreen(ch);
           if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
         }
-        renderSettings();
+        renderPages();
         setConn();
         updateRinging();
         return;
@@ -1011,7 +1129,7 @@
     if (oldest && !reviewingNew) {
       state.editing = null;
       showTakeover(true);
-      renderSettings();
+      renderPages();
       setConn();
       updateRinging();
       return;
@@ -1019,51 +1137,96 @@
     showTakeover(false);
 
     if (state.detail && d) {
+      state.tab = state.detailFrom === "history" ? "history" : "current";
+      showPanes();
       $("pane-current").hidden = false;
-      $("pane-settings").hidden = true;
+      if (state.tab !== "current") $("pane-" + state.tab).hidden = true;
       listEl.hidden = true;
       detailEl.hidden = false;
       detailEl.innerHTML = findOrder(state.detail) ? orderDetail(d) : bookingDetail(d);
       if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
     } else if (listEl && detailEl) {
-      ["current", "settings"].forEach(function (p) { $("pane-" + p).hidden = p !== state.tab; });
+      showPanes();
       listEl.hidden = false;
       detailEl.hidden = true;
       detailEl.innerHTML = "";
     }
-    renderSettings();
+    renderPages();
     setConn();
     updateRinging();
   }
 
+  function renderPages() {
+    var title = $("page-title");
+    if (title && !state.detail) title.textContent = PAGE_TITLE[state.tab] || "Orders";
+    var more = $("due-more");
+    if (more) more.hidden = !(state.tab === "history" && state.dueHasMore);
+    if (state.tab === "history") {
+      fill("list-due", dueList().map(dueCard).join(""), "No recent orders.");
+    }
+    if (state.tab === "menu") renderMenu();
+    if (state.tab === "settings") renderSettings();
+    paintNav();
+  }
   function renderSettings() {
-    $("settings-main").hidden = state.settingsView !== "main";
-    $("settings-menu").hidden = state.settingsView !== "menu";
-    $("settings-due").hidden = state.settingsView !== "due";
-    var title = $("settings-title");
-    if (title) {
-      if (state.settingsView === "due") {
-        title.hidden = false;
-        title.textContent = "Due";
-      } else if (state.settingsView === "menu") {
-        title.hidden = false;
-        title.textContent = "Edit menu";
+    var accepting = isAccepting();
+    var b = $("stop-btn");
+    if (b) {
+      b.className = "settings-row" + (state.accepting ? "" : " off");
+      b.setAttribute("aria-checked", state.accepting ? "true" : "false");
+      b.setAttribute("aria-label", state.accepting ? "Accepting online orders" : "Resume online orders");
+    }
+    var lab = $("stop-btn-label");
+    if (lab) lab.textContent = state.accepting ? "Accepting online orders" : "Resume online orders";
+    var paused = !!(state.pauseUntil && new Date(state.pauseUntil).getTime() > Date.now());
+    var hint = $("pause-hint");
+    var p30 = $("pause-30-btn");
+    if (hint) {
+      if (paused) {
+        hint.hidden = false;
+        hint.textContent = "Paused until " + fmtTime(state.pauseUntil) + ". Customers can't check out until then.";
       } else {
-        title.hidden = true;
+        hint.hidden = true;
+        hint.textContent = "";
       }
     }
-    var more = $("due-more");
-    if (more) more.hidden = !(state.settingsView === "due" && state.dueHasMore);
-    if (state.settingsView === "due") {
-      fill("list-due", dueList().map(dueCard).join(""), "No due orders.");
+    if (p30) {
+      var pl = $("pause-30-label");
+      if (pl) pl.textContent = paused ? "Pause 30 min again" : "Pause 30 min";
     }
-    if (state.settingsView === "menu") renderMenu();
-    var b = $("stop-btn");
-    b.className = "settings-row" + (state.accepting ? "" : " off");
-    b.setAttribute("aria-checked", state.accepting ? "true" : "false");
-    b.setAttribute("aria-label", state.accepting ? "Receiving orders" : "Resume online orders");
-    var lab = $("stop-btn-label");
-    if (lab) lab.textContent = state.accepting ? "Receiving orders" : "Resume online orders";
+    var vol = $("volume-input");
+    if (vol && String(vol.value) !== String(state.volume)) vol.value = String(state.volume);
+    renderHours();
+  }
+
+  function renderHours() {
+    var days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    var box = $("hours-list");
+    if (!box) return;
+    box.innerHTML = days.map(function (day) {
+      var wins = hoursOf(day);
+      var inputs = (wins.length ? wins : [[11 * 60, 21 * 60]]).map(function (w, i) {
+        return '<span class="hours-times" data-day="' + day + '" data-win="' + i + '">' +
+          '<input type="time" data-hours="open" data-day="' + day + '" data-win="' + i + '" value="' + esc(minToClock(w[0])) + '" aria-label="' + day + ' open' + (i ? " " + (i + 1) : "") + '">' +
+          '<span class="hours-sep">–</span>' +
+          '<input type="time" data-hours="close" data-day="' + day + '" data-win="' + i + '" value="' + esc(minToClock(w[1])) + '" aria-label="' + day + ' close' + (i ? " " + (i + 1) : "") + '">' +
+          "</span>";
+      }).join("");
+      return '<div class="hours-day"><span class="hours-name">' + day + "</span>" + inputs + "</div>";
+    }).join("");
+    var today = todayNZ();
+    var st = $("hours-status");
+    var closedToday = state.closedOn === today;
+    var early = state.closeEarlyOn === today && state.closeEarlyMin != null;
+    if (st) {
+      if (closedToday) st.textContent = "Closed for today. Tomorrow uses the usual hours.";
+      else if (early) st.textContent = "Closing early today at " + fmtMins(state.closeEarlyMin) + ".";
+      else st.textContent = "These hours set the pickup times customers can choose.";
+    }
+    var ct = $("close-today-btn"), ce = $("close-early-btn"), re = $("reopen-today-btn");
+    if (ct) ct.hidden = closedToday;
+    if (ce) ce.hidden = closedToday;
+    if (re) re.hidden = !(closedToday || early);
   }
 
   function renderMenu() {
@@ -1086,10 +1249,13 @@
   }
 
   function setTab(tab) {
+    if (PAGES.indexOf(tab) < 0) tab = "current";
     state.tab = tab;
     if (tab !== "current") { state.detail = null; state.detailFrom = null; clearIncomingState(); }
-    ["current", "settings"].forEach(function (p) { $("pane-" + p).hidden = p !== tab; });
-    if (tab === "settings") { state.settingsView = "main"; refresh(); }
+    closeNav();
+    showPanes();
+    if (tab === "history") loadDue(false);
+    if (tab === "menu") loadMenu();
     render();
   }
 
@@ -1130,9 +1296,10 @@
       });
   }
   function openDue() {
-    state.settingsView = "due";
+    state.tab = "history";
     state.detail = null;
     state.detailFrom = null;
+    closeNav();
     loadDue(false);
     render();
   }
@@ -1188,16 +1355,85 @@
     declineRow(btn.dataset.kind, btn.dataset.id, msgEl ? msgEl.value.trim() : "", btn);
   }
 
+  function patchSettings(patch, okMsg) {
+    return sb.from("shop_settings").update(patch).eq("id", 1)
+      .select("accepting_orders,pause_until,hours,closed_on,close_early_on,close_early_min")
+      .then(function (r) {
+        if (r.error) throw r.error;
+        if (!r.data || !r.data.length) throw new Error("Couldn't save that.");
+        applyShopSettings(r.data[0]);
+        render();
+        if (okMsg) toast(okMsg);
+      });
+  }
   function setAccepting(on) {
-    var b = $("stop-btn"); b.disabled = true;
-    sb.from("shop_settings").update({ accepting_orders: on }).eq("id", 1).select("accepting_orders").then(function (r) {
-      b.disabled = false;
-      if (r.error) throw r.error;
-      if (!r.data || !r.data.length) throw new Error("Couldn't change the setting.");
-      state.accepting = r.data[0].accepting_orders;
-      render();
-      toast(state.accepting ? "Receiving orders again" : "Stopped receiving orders");
-    }).catch(function (e) { b.disabled = false; toast(errMsg(e), true); });
+    var b = $("stop-btn");
+    if (b) b.disabled = true;
+    var patch = { accepting_orders: on };
+    if (on) patch.pause_until = null;
+    patchSettings(patch, on ? "Receiving orders again" : "Stopped receiving orders")
+      .catch(function (e) { toast(errMsg(e), true); })
+      .then(function () { if (b) b.disabled = false; });
+  }
+  function pauseThirty() {
+    var until = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    patchSettings({ accepting_orders: true, pause_until: until }, "Paused for 30 minutes")
+      .catch(function (e) { toast(errMsg(e), true); });
+  }
+  function collectHoursFromForm() {
+    var days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    var hours = {};
+    for (var i = 0; i < days.length; i++) {
+      var day = days[i], wins = [], ok = true;
+      document.querySelectorAll('.hours-times[data-day="' + day + '"]').forEach(function (row) {
+        var open = clockToMin((row.querySelector('[data-hours="open"]') || {}).value);
+        var close = clockToMin((row.querySelector('[data-hours="close"]') || {}).value);
+        if (open == null || close == null || close <= open) { ok = false; return; }
+        wins.push([open, close]);
+      });
+      if (!ok || !wins.length) return null;
+      hours[day] = wins;
+    }
+    return hours;
+  }
+  function saveHoursFromForm() {
+    var hours = collectHoursFromForm();
+    if (!hours) { toast("Each day's close time needs to be after it opens.", true); return; }
+    patchSettings({ hours: hours }, "Opening hours saved")
+      .catch(function (e) { toast(errMsg(e), true); });
+  }
+  function closeForToday() {
+    patchSettings({ closed_on: todayNZ(), close_early_on: null, close_early_min: null }, "Closed for today")
+      .catch(function (e) { toast(errMsg(e), true); });
+  }
+  function closeEarlyPrompt() {
+    var now = (function () {
+      var p = {};
+      new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, hour: "numeric", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      return Number(p.hour) * 60 + Number(p.minute);
+    })();
+    var suggested = Math.min(21 * 60, Math.ceil((now + 15) / 15) * 15);
+    openModal('<div class="modal-body"><h3>Close early</h3><p class="sub">Stop taking pickup times after this time today.</p>' +
+      '<label class="edit-note-label">Close at<input id="close-early-time" type="time" value="' + esc(minToClock(suggested)) + '"></label></div>' +
+      '<div class="modal-actions"><button type="button" class="btn" data-cf="no">Cancel</button>' +
+      '<button type="button" class="btn btn-go" data-act="close-early-save">Close early</button></div>');
+    $("modal-box").classList.add("is-form");
+  }
+  function reopenToday() {
+    patchSettings({ closed_on: null, close_early_on: null, close_early_min: null }, "Open as usual today")
+      .catch(function (e) { toast(errMsg(e), true); });
+  }
+  function logOut() {
+    closeNav();
+    confirmBox("Log out?", "You'll need to sign in again to see orders.", "Log out", function () {
+      sb.auth.signOut().catch(function () {}).then(function () {
+        try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
+        state.session = null;
+        stopApp();
+        show("login");
+      });
+    });
   }
 
 
@@ -1396,24 +1632,35 @@
       if (t.dataset.cf === "yes" && fn) fn();
       return;
     }
-    if (t.id === "settings-btn") return setTab("settings");
-    if (t.id === "settings-back-btn") {
-      if (state.settingsView === "menu" || state.settingsView === "due") {
-        state.settingsView = "main";
-        return render();
-      }
-      return setTab("current");
+    if (t.id === "nav-btn") { toggleNav(); return; }
+    if (t.id === "nav-dim") { closeNav(); return; }
+    if (t.dataset.nav) {
+      if (t.dataset.nav === "logout") return logOut();
+      return setTab(t.dataset.nav);
     }
-    if (t.id === "due-btn") return openDue();
     if (t.id === "due-more") return loadDue(true);
     if (t.id === "test-print-btn") return testPrint();
-    if (t.id === "edit-menu-btn") { state.settingsView = "menu"; loadMenu(); return render(); }
+    if (t.id === "test-sound-btn") return testSound();
+    if (t.id === "pause-30-btn") return pauseThirty();
+    if (t.id === "close-today-btn") {
+      return confirmBox("Close for today?", "Customers won't be able to pick a time today. Tomorrow stays as usual.",
+        "Close for today", closeForToday);
+    }
+    if (t.id === "close-early-btn") return closeEarlyPrompt();
+    if (t.id === "reopen-today-btn") return reopenToday();
     if (t.id === "stop-btn") {
       if (!state.accepting) return setAccepting(true);
       return confirmBox("Stop receiving orders?", "The website won't take new orders until you start again.",
         "Stop orders", function () { setAccepting(false); });
     }
     var act = t.dataset.act, id = t.dataset.id, o, b;
+    if (act === "close-early-save") {
+      var earlyMins = clockToMin(($("close-early-time") || {}).value);
+      closeModal();
+      if (earlyMins == null) { toast("Please choose a time.", true); return; }
+      return patchSettings({ closed_on: null, close_early_on: todayNZ(), close_early_min: earlyMins }, "Closing early today at " + fmtMins(earlyMins))
+        .catch(function (e) { toast(errMsg(e), true); });
+    }
     if (act === "back") {
       if (state.changingTime) {
         state.changingTime = false;
@@ -1435,8 +1682,7 @@
       state.detail = null;
       if (state.detailFrom === "due") {
         state.detailFrom = null;
-        state.tab = "settings";
-        state.settingsView = "due";
+        state.tab = "history";
       }
       return render();
     }
@@ -1511,7 +1757,7 @@
       return;
     }
     if (act === "expand") {
-      state.detailFrom = (state.tab === "settings" && state.settingsView === "due") ? "due" : null;
+      state.detailFrom = state.tab === "history" ? "history" : null;
       state.detail = id;
       state.fromIncoming = false;
       state.changingTime = false;
@@ -1596,6 +1842,7 @@
   function stopApp() {
     state.started = false;
     state.editing = null;
+    closeNav();
     showTakeover(false);
     clearInterval(pollTimer); clearInterval(clockTimer); updateRinging();
     if (subscribeRetry) { clearTimeout(subscribeRetry); subscribeRetry = null; }
@@ -1755,6 +2002,17 @@
     }
   });
 
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.id === "nav-dim") closeNav();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && state.drawerOpen) { e.preventDefault(); closeNav(); }
+  });
+  document.addEventListener("change", function (e) {
+    if (!e.target) return;
+    if (e.target.id === "volume-input") return setAlertVolume(e.target.value);
+    if (e.target.getAttribute && e.target.getAttribute("data-hours")) saveHoursFromForm();
+  });
   requestPersistentStorage();
   sb.auth.getSession().then(function (r) {
     if (r.data && r.data.session) {

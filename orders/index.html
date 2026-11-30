@@ -15,11 +15,11 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
-  <link rel="stylesheet" href="./app.css?v=189" />
+  <link rel="stylesheet" href="./app.css?v=191" />
   <script defer src="./supabase-js-2.119.2.min.js"></script>
   <script defer src="../assets/libphonenumber-min.js?v=122"></script>
   <script defer src="../assets/phone.js?v=122"></script>
-  <script defer src="./app.js?v=189"></script>
+  <script defer src="./app.js?v=191"></script>
 </head>
 <body>
   <!-- Login -->
@@ -44,17 +44,53 @@
   <!-- Main app -->
   <section id="screen-app" class="screen app" hidden>
     <header class="topbar">
-      <img src="./eye.png" alt="Café Turquoise" class="top-logo" width="28" height="28" />
+      <button type="button" class="menu-btn" id="nav-btn" aria-label="Menu" aria-controls="nav-drawer" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+      </button>
+      <h1 class="page-title" id="page-title">Orders</h1>
       <span id="conn" class="conn ok">OPEN</span>
-      <div class="top-right">
-        <button type="button" class="cog-btn" id="settings-btn" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </button>
-      </div>
     </header>
+    <div class="nav-dim" id="nav-dim"></div>
+    <aside class="nav-drawer" id="nav-drawer">
+      <div class="nav-brand">
+        <img src="./eye.png" alt="" class="nav-logo" width="56" height="56" />
+        <div class="nav-brand-text">
+          <p class="nav-name">Café Turquoise</p>
+          <p class="nav-phone">06 757 8921</p>
+        </div>
+      </div>
+      <nav class="nav-list" aria-label="Shop">
+        <button type="button" class="nav-item is-current" data-nav="current">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span>Orders</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h7v12H4zM16 6h.01M16 6c2 4 2 8 0 12M20 6h.01M20 6c2 4 2 8 0 12"/></svg>
+          <span>Menu</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="history">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+          <span>History</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="printers">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v6H6z"/></svg>
+          <span>Printers</span>
+        </button>
+      </nav>
+      <div class="nav-rule" role="presentation"></div>
+      <nav class="nav-list" aria-label="Account">
+        <button type="button" class="nav-item" data-nav="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>
+          <span>Settings</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="logout" id="logout-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6H6v12h4M10 12h10M16 8l4 4-4 4"/></svg>
+          <span>Log out</span>
+        </button>
+      </nav>
+    </aside>
 
     <main class="panes">
       <div class="pane" id="pane-current">
@@ -74,41 +110,65 @@
         </div>
         <div class="wrap" id="order-detail" hidden></div>
       </div>
+      <div class="pane" id="pane-menu" hidden>
+        <div class="wrap page-body">
+          <p class="hint">Switch an item off when it runs out. Customers can't order it. It comes back on tomorrow, or you can switch it back on now.</p>
+          <div id="menu-list" class="menu-list"></div>
+        </div>
+      </div>
+      <div class="pane" id="pane-history" hidden>
+        <div class="wrap page-body">
+          <div id="list-due" class="list"></div>
+          <button type="button" class="more-btn" id="due-more" hidden>Show more</button>
+        </div>
+      </div>
+      <div class="pane" id="pane-printers" hidden>
+        <div class="wrap page-body">
+          <p class="hint">Printing isn’t set up yet.</p>
+          <div class="settings-list">
+            <button type="button" class="settings-row" id="test-print-btn">
+              <span>Test print</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <div class="pane" id="pane-settings" hidden>
-        <div class="wrap">
-          <button type="button" class="settings-head" id="settings-back-btn" aria-label="Back">
-            <span class="back-btn" aria-hidden="true">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-8 7 8 7"/></svg>
-            </span>
-            <span class="settings-title" id="settings-title" hidden>Past orders</span>
-          </button>
-          <div id="settings-main" class="settings">
+        <div class="wrap page-body">
+          <section class="set-block">
+            <h2>Online orders</h2>
             <div class="settings-list">
-              <button type="button" class="settings-row" id="test-print-btn">
-                <span>Test print</span>
-              </button>
-              <button type="button" class="settings-row" id="due-btn">
-                <span>Past orders</span>
-                <svg class="settings-chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </button>
-              <button type="button" class="settings-row" id="edit-menu-btn">
-                <span>Edit menu</span>
-                <svg class="settings-chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </button>
-              <button type="button" class="settings-row" id="stop-btn" role="switch" aria-checked="true" aria-label="Receiving orders">
-                <span id="stop-btn-label">Receiving orders</span>
+              <button type="button" class="settings-row" id="stop-btn" role="switch" aria-checked="true" aria-label="Accepting online orders">
+                <span id="stop-btn-label">Accepting online orders</span>
                 <span class="switch" aria-hidden="true"></span>
               </button>
+              <button type="button" class="settings-row" id="pause-30-btn">
+                <span id="pause-30-label">Pause 30 min</span>
+              </button>
             </div>
-          </div>
-          <div id="settings-menu" hidden>
-            <p class="hint">Switch an item off when it runs out. Customers can't order it. It comes back on tomorrow, or you can switch it back on now.</p>
-            <div id="menu-list" class="menu-list"></div>
-          </div>
-          <div id="settings-due" hidden>
-            <div id="list-due" class="list"></div>
-            <button type="button" class="more-btn" id="due-more" hidden>Show more</button>
-          </div>
+            <p class="hint" id="pause-hint" hidden></p>
+          </section>
+          <section class="set-block">
+            <h2>Alert sound</h2>
+            <div class="settings-list sound-block">
+              <label class="settings-row sound-row" for="volume-input">
+                <span>Volume</span>
+                <input id="volume-input" type="range" min="0" max="100" step="1" value="100" aria-label="Alert sound volume" />
+              </label>
+              <button type="button" class="settings-row" id="test-sound-btn">
+                <span>Test sound</span>
+              </button>
+            </div>
+          </section>
+          <section class="set-block">
+            <h2>Opening hours</h2>
+            <p class="hint" id="hours-status"></p>
+            <div id="hours-list" class="hours-list"></div>
+            <div class="hours-acts">
+              <button type="button" class="btn btn-big" id="close-today-btn">Close for today</button>
+              <button type="button" class="btn btn-big" id="close-early-btn">Close early</button>
+              <button type="button" class="btn btn-big" id="reopen-today-btn" hidden>Open as usual today</button>
+            </div>
+          </section>
         </div>
       </div>
     </main>
