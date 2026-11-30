@@ -8,7 +8,7 @@
   var SUPABASE_KEY = "sb_publishable_aXCPQakkbNccpChsgDGfWw_4XqKNZ2H";
   var TZ = "Pacific/Auckland";
   var POLL_MS = 30000;
-  var PREP_MINUTES = 20;
+  var PREP_MINUTES = 15;
   var QUICK_MINUTES = [10, 15, 20, 30, 45];
 
   var AUTH_STORAGE_KEY = "ct-orders-auth";
@@ -161,8 +161,20 @@
   }
 
   // ---------- sound (Web Audio, no files) ----------
-  var audio = null, master = null, audioUnlockBound = false;
-  function onAudioGesture() { unlockAudio(true); }
+  var audio = null, master = null, audioUnlockBound = false, takeoverUnlockOnly = false;
+  function audioIsRunning() { return !!(audio && audio.state === "running"); }
+  function takeoverVisible() {
+    var el = $("order-takeover");
+    return !!(el && !el.hidden);
+  }
+  function onAudioGesture(e) {
+    var onTakeover = !!(e && e.target && e.target.closest && e.target.closest("#order-takeover"));
+    // Autoplay: the first tap on ORDER RECEIVED must unlock and start the
+    // loop on that screen, not dismiss it (otherwise the ring begins after
+    // the order screen has already opened).
+    if (onTakeover && takeoverVisible() && !audioIsRunning()) takeoverUnlockOnly = true;
+    unlockAudio(true);
+  }
   function armSilentAudioUnlock() {
     if (audioUnlockBound) return;
     audioUnlockBound = true;
@@ -189,7 +201,9 @@
     function after(ok) {
       if (ok && audio.state === "running") {
         disarmSilentAudioUnlock();
-        if (fromGesture || ringKind) { ringKind = ""; updateRinging(); }
+        // Only ring if the received screen is still showing — never start
+        // the alert as a side-effect of the dismiss tap or a late resume.
+        updateRinging();
       } else {
         armSilentAudioUnlock();
       }
@@ -201,7 +215,7 @@
     } else {
       after(audio.state === "running");
     }
-    tone(0, 440, 0.05, 0.001, "sine"); // silent blip to fully unlock on iOS/Android
+    if (fromGesture) tone(0, 440, 0.05, 0.001, "sine"); // silent blip to fully unlock on iOS/Android
   }
   function tone(at, freq, dur, vol, type) {
     if (!audio) return;
@@ -257,10 +271,12 @@
   }
   function updateRinging() {
     var kind = "";
-    if (alertNewOrders().length) kind = "order";
-    else if (unseenBookings().length) kind = "booking";
-    if (!state.started) kind = "";
+    // Order alert is tied to the ORDER RECEIVED screen only — never the
+    // order / accept screen after that screen has been tapped past.
+    if (state.started && takeoverVisible()) kind = "order";
+    else if (state.started && unseenBookings().length && !state.detail) kind = "booking";
     if (kind === ringKind) return;
+    if (kind !== "order" && kind !== "booking") { stopRing(); return; }
     clearInterval(ringTimer); ringTimer = null; ringKind = kind;
     if (kind === "order") { ringOrder(); ringTimer = setInterval(ringOrder, 3000); }
     else if (kind === "booking") { chimeBooking(); ringTimer = setInterval(chimeBooking, 8000); }
@@ -617,23 +633,50 @@
       "</article>";
   }
 
+  function isAsapOrder(o) {
+    return !!(o && !(o.pickup_type === "later" && o.pickup_at));
+  }
+  // ASAP due time is always 15 minutes after the order was placed.
+  function earliestDue(o) {
+    var start = o && o.created_at ? new Date(o.created_at).getTime() : Date.now();
+    return start + PREP_MINUTES * 60000;
+  }
   function currentDue(o) {
     if (o && state.pendingDue && state.pendingDueId === o.id) return new Date(state.pendingDue);
+    if (o && o.status === "new" && isAsapOrder(o)) return new Date(earliestDue(o));
     return orderDueAt(o);
   }
-  function dueMins(o) {
+  function prepMinsFromPlaced(o) {
+    var when = currentDue(o);
+    var start = o && o.created_at ? new Date(o.created_at).getTime() : Date.now();
+    if (!when) return PREP_MINUTES;
+    return Math.round((when.getTime() - start) / 60000);
+  }
+  function dueMinsFromNow(o) {
     var when = currentDue(o);
     if (!when) return PREP_MINUTES;
     return Math.round((when.getTime() - Date.now()) / 60000);
   }
+  function atAsapFloor(o) {
+    if (!isAsapOrder(o)) return false;
+    return currentDue(o).getTime() <= earliestDue(o) + 500;
+  }
   function dueHero(o) {
     var when = currentDue(o);
     if (!when) return "";
-    var mins = dueMins(o);
-    var minsLabel = mins < 1 ? "now" : mins + " min";
+    var minsLabel = "";
+    if (o.status === "new" && isAsapOrder(o)) {
+      var mins = prepMinsFromPlaced(o);
+      if (mins < PREP_MINUTES) mins = PREP_MINUTES;
+      minsLabel = mins + " min";
+    } else if (o.status !== "new") {
+      var rem = dueMinsFromNow(o);
+      minsLabel = rem < 1 ? "now" : rem + " min";
+    }
     return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
       '<div class="due-hero-time">' + esc(fmtTime(when)) + "</div>" +
-      '<div class="due-hero-mins">' + esc(minsLabel) + "</div></div>";
+      (minsLabel ? '<div class="due-hero-mins">' + esc(minsLabel) + "</div>" : "") +
+      "</div>";
   }
   function slimCustomer(o) {
     var html = '<div class="incoming-cust"><div class="incoming-name">' + esc(o.customer_name) + "</div>" +
@@ -644,14 +687,15 @@
     return html + "</div>";
   }
   function acceptMinutes(o) {
-    if (state.pendingDue && state.pendingDueId === o.id) {
-      var n = dueMins(o);
-      if (n < 1) n = 1;
-      if (n > 300) n = 300;
-      return n;
+    if (o.pickup_type === "later" && o.pickup_at && !(state.pendingDue && state.pendingDueId === o.id)) {
+      return null;
     }
-    if (o.pickup_type === "later" && o.pickup_at) return null;
-    return PREP_MINUTES;
+    // Pass minutes from now until the shown due time (placed + 15 for ASAP,
+    // or the adjusted time) so the accept email matches the screen.
+    var n = dueMinsFromNow(o);
+    if (n < 1) n = 1;
+    if (n > 300) n = 300;
+    return n;
   }
   function clearIncomingState() {
     state.fromIncoming = false;
@@ -662,8 +706,8 @@
   function ensurePendingDue(o) {
     if (!o) return;
     if (state.pendingDue && state.pendingDueId === o.id) return;
-    var d = orderDueAt(o);
-    state.pendingDue = d ? d.getTime() : Date.now() + PREP_MINUTES * 60000;
+    var d = isAsapOrder(o) ? earliestDue(o) : (orderDueAt(o) ? orderDueAt(o).getTime() : Date.now() + PREP_MINUTES * 60000);
+    state.pendingDue = d;
     state.pendingDueId = o.id;
   }
   function incomingActions(o) {
@@ -675,6 +719,7 @@
     return html + "</div>";
   }
   function incomingOrderDetail(o) {
+    ensurePendingDue(o);
     var hideBack = !!state.fromIncoming;
     var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
@@ -682,11 +727,13 @@
     return detailShell(hideBack ? "" : "Pickup", "", null, body, incomingActions(o), hideBack);
   }
   function timeAdjustScreen(o) {
+    var floor = atAsapFloor(o);
     var body = dueHero(o) +
       '<div class="time-adj" role="group" aria-label="Change due time">' +
-        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '">−5</button>' +
-        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '">+5</button>' +
-        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="10" data-id="' + o.id + '">+10</button>' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
+          (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">−5</button>' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">+5</button>' +
+        '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="10" data-id="' + o.id + '" aria-label="10 minutes later">+10</button>' +
       "</div>";
     var actions = '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
@@ -755,8 +802,13 @@
   function showTakeover(on) {
     var el = $("order-takeover");
     if (!el) return;
+    if (!on) stopRing();
     el.hidden = !on;
     document.body.classList.toggle("has-takeover", !!on);
+    if (on) {
+      unlockAudio(false);
+      updateRinging();
+    }
   }
   function startEdit(o) {
     state.editing = {
@@ -1370,8 +1422,15 @@
       return render();
     }
     if (act === "view-incoming") {
+      if (takeoverUnlockOnly) {
+        takeoverUnlockOnly = false;
+        unlockAudio(true);
+        return;
+      }
       var incoming = oldestAlertOrder() || oldestNewOrder();
       if (incoming) {
+        stopRing();
+        showTakeover(false);
         ackIncoming(incoming);
         state.tab = "current";
         state.detail = incoming.id;
@@ -1383,6 +1442,7 @@
           state.pendingDue = null;
           state.pendingDueId = null;
         }
+        ensurePendingDue(incoming);
       }
       return render();
     }
@@ -1397,7 +1457,8 @@
       ensurePendingDue(o);
       var delta = parseInt(t.dataset.mins, 10) || 0;
       var next = currentDue(o).getTime() + delta * 60000;
-      var lo = Date.now() + 60000, hi = Date.now() + 300 * 60000;
+      var lo = isAsapOrder(o) ? earliestDue(o) : Date.now() + 60000;
+      var hi = (o.created_at ? new Date(o.created_at).getTime() : Date.now()) + 300 * 60000;
       if (next < lo) next = lo;
       if (next > hi) next = hi;
       state.pendingDue = next;
@@ -1468,6 +1529,7 @@
 
   $("login-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    unlockAudio(true);
     var err = $("login-error"), btn = $("login-btn");
     err.hidden = true; btn.disabled = true; btn.textContent = "Logging in…";
     sb.auth.signInWithPassword({ email: $("login-email").value.trim(), password: $("login-password").value }).then(function (r) {
