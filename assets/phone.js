@@ -57,8 +57,8 @@
     if (!e164) return s;
     if (e164.indexOf("+64") === 0) {
       var rest = e164.slice(3);
-      if (rest.charAt(0) === "2") return "0" + rest;
-      return "0" + rest.charAt(0) + " " + rest.slice(1, 4) + " " + rest.slice(4);
+      if (rest.charAt(0) === "2") return ctGroupPhoneDigits("0" + rest, [3, 3]);
+      return ctGroupPhoneDigits("0" + rest, [2, 3]);
     }
     return e164;
   };
@@ -76,4 +76,99 @@
       try { el.focus(); } catch (err3) {}
     }
   };
+
+  function ctGroupPhoneDigits(digits, sizes) {
+    var out = [], i = 0, s;
+    for (s = 0; s < sizes.length && i < digits.length; s++) {
+      out.push(digits.slice(i, i + sizes[s]));
+      i += sizes[s];
+    }
+    if (i < digits.length) out.push(digits.slice(i));
+    return out.join(" ");
+  }
+  root.ctFormatPhoneInput = function (raw) {
+    var s = String(raw == null ? "" : raw);
+    var plus = /^\s*\+/.test(s) || /^\s*00/.test(s);
+    var digits = s.replace(/\D/g, "");
+    if (/^\s*00/.test(s) && digits.indexOf("00") === 0) digits = digits.slice(2);
+    if (plus) {
+      if (!digits) return "+";
+      if (digits === "6") return "+6";
+      if (digits.indexOf("64") !== 0) return "+" + digits;
+      var intl = digits.slice(2);
+      if (!intl) return "+64";
+      if (intl.charAt(0) === "2") return "+64 " + ctGroupPhoneDigits(intl, [2, 3]);
+      return "+64 " + ctGroupPhoneDigits(intl, [1, 3]);
+    }
+    if (!digits) return "";
+    if (digits.indexOf("64") === 0 && digits.length >= 8) {
+      return root.ctFormatPhoneInput("+" + digits);
+    }
+    if (digits.charAt(0) === "0" && digits.charAt(1) === "2") return ctGroupPhoneDigits(digits, [3, 3]);
+    if (digits.charAt(0) === "0") return ctGroupPhoneDigits(digits, [2, 3]);
+    return digits;
+  };
+  function ctPhoneDigitCount(s, end) {
+    return String(s).slice(0, end == null ? undefined : end).replace(/\D/g, "").length;
+  }
+  function ctSetPhoneCursor(el, digitCount) {
+    var v = el.value, pos = 0, seen = 0;
+    if (v.charAt(0) === "+" && digitCount === 0) pos = 1;
+    else {
+      while (pos < v.length && seen < digitCount) {
+        if (/\d/.test(v.charAt(pos))) seen++;
+        pos++;
+      }
+    }
+    try { el.setSelectionRange(pos, pos); } catch (err) {}
+  }
+  function ctApplyPhoneMask(el, ev) {
+    var prev = el.getAttribute("data-ct-phone-val");
+    if (prev == null) prev = "";
+    var cur = el.value;
+    var digitsBefore = ctPhoneDigitCount(cur, el.selectionStart);
+    if (ev && ev.inputType === "deleteContentBackward" && cur.replace(/\D/g, "") === prev.replace(/\D/g, "")) {
+      var cut = Math.max(0, digitsBefore - 1);
+      var rawDigits = cur.replace(/\D/g, "");
+      var plus = /^\s*\+/.test(cur) || /^\s*\+/.test(prev);
+      rawDigits = rawDigits.slice(0, cut) + rawDigits.slice(cut + 1);
+      cur = (plus ? "+" : "") + rawDigits;
+      digitsBefore = cut;
+    }
+    var formatted = root.ctFormatPhoneInput(cur);
+    if (el.value !== formatted) el.value = formatted;
+    el.setAttribute("data-ct-phone-val", formatted);
+    ctSetPhoneCursor(el, digitsBefore);
+  }
+  function ctAttachPhoneMask(el) {
+    if (!el || el.getAttribute("data-ct-phone-mask") === "1") return;
+    if (el.closest && (el.closest("[data-staff], .staff-app, #staff, .st-login"))) return;
+    if (el.id && /staff|login/i.test(el.id) && el.id !== "op-phone" && el.id !== "bk-phone") return;
+    el.setAttribute("data-ct-phone-mask", "1");
+    if (!el.getAttribute("inputmode")) el.setAttribute("inputmode", "tel");
+    var initial = root.ctFormatPhoneInput(el.value);
+    if (el.value !== initial) {
+      el.value = initial;
+      try {
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      } catch (err) {}
+    }
+    el.setAttribute("data-ct-phone-val", el.value);
+    el.addEventListener("input", function (ev) { ctApplyPhoneMask(el, ev); }, true);
+  }
+  function ctWatchPhoneFields() {
+    var ids = ["op-phone", "bk-phone"];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el) ctAttachPhoneMask(el);
+    }
+  }
+  root.ctAttachPhoneMask = ctAttachPhoneMask;
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ctWatchPhoneFields);
+    else ctWatchPhoneFields();
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(ctWatchPhoneFields).observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
 })(typeof window !== "undefined" ? window : this);

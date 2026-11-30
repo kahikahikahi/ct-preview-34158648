@@ -1938,3 +1938,109 @@ html body .op.op-step-pay #op-scroll { display: none !important; }
     color: #9a9a9a;
   }
 }
+
+/* Customer form fields: flat visible fills (order + booking) */
+html body .op .op-field input,
+html body .op .op-field select,
+html body .op .op-field textarea,
+html body .op-mback .op-field textarea,
+html body .op-mback .op-field input,
+html body .bk-panel .bk-field input,
+html body .bk-panel .bk-field select,
+html body .bk-panel .bk-field textarea,
+html body .bk-panel .bk-field input[type=date],
+html body .op .op-field input:focus,
+html body .op .op-field select:focus,
+html body .op .op-field textarea:focus,
+html body .op-mback .op-field textarea:focus,
+html body .bk-panel .bk-field input:focus,
+html body .bk-panel .bk-field select:focus,
+html body .bk-panel .bk-field textarea:focus,
+html body .bk-panel .bk-field input[type=date]:focus,
+html body .bk-panel .bk-field input.bk-invalid,
+html body .bk-panel .bk-field select.bk-invalid {
+  background: #ddd !important;
+  background-color: #ddd !important;
+  border: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  outline: none !important;
+}
+html body .op .op-field input::placeholder,
+html body .op .op-field textarea::placeholder,
+html body .op-mback .op-field textarea::placeholder,
+html body .bk-panel .bk-field input::placeholder,
+html body .bk-panel .bk-field textarea::placeholder {
+  color: #595959 !important;
+  -webkit-text-fill-color: #595959 !important;
+  opacity: 1 !important;
+}
+html body .op .op-field input:-webkit-autofill,
+html body .op .op-field textarea:-webkit-autofill,
+html body .bk-panel .bk-field input:-webkit-autofill,
+html body .bk-panel .bk-field textarea:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #ddd inset !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html body .bk-panel .bk-field select {
+  background-color: #ddd !important;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='none' stroke='%23000000' stroke-width='1.2' d='M1 1.5 L6 6.5 L11 1.5'/></svg>") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 12px 8px !important;
+}
+@media (prefers-color-scheme: dark) {
+  html body .op .op-field input,
+  html body .op .op-field select,
+  html body .op .op-field textarea,
+  html body .op-mback .op-field textarea,
+  html body .op-mback .op-field input,
+  html body .bk-panel .bk-field input,
+  html body .bk-panel .bk-field select,
+  html body .bk-panel .bk-field textarea,
+  html body .bk-panel .bk-field input[type=date],
+  html body .bk-panel .bk-field input[type=date]:focus,
+  html body .op .op-field input:focus,
+  html body .op .op-field select:focus,
+  html body .op .op-field textarea:focus,
+  html body .op-mback .op-field textarea:focus,
+  html body .bk-panel .bk-field input:focus,
+  html body .bk-panel .bk-field select:focus,
+  html body .bk-panel .bk-field textarea:focus,
+  html body .bk-panel .bk-field input.bk-invalid,
+  html body .bk-panel .bk-field select.bk-invalid {
+    background: #2b2b2b !important;
+    background-color: #2b2b2b !important;
+    border: 0 !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    color: #eaeaea !important;
+    -webkit-text-fill-color: #eaeaea !important;
+    outline: none !important;
+  }
+  html body .op .op-field input::placeholder,
+  html body .op .op-field textarea::placeholder,
+  html body .op-mback .op-field textarea::placeholder,
+  html body .bk-panel .bk-field input::placeholder,
+  html body .bk-panel .bk-field textarea::placeholder {
+    color: #9a9a9a !important;
+    -webkit-text-fill-color: #9a9a9a !important;
+    opacity: 1 !important;
+  }
+  html body .op .op-field input:-webkit-autofill,
+  html body .op .op-field textarea:-webkit-autofill,
+  html body .bk-panel .bk-field input:-webkit-autofill,
+  html body .bk-panel .bk-field textarea:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #2b2b2b inset !important;
+    -webkit-text-fill-color: #eaeaea !important;
+  }
+  html body .bk-panel .bk-field select {
+    background-color: #2b2b2b !important;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='none' stroke='%23eaeaea' stroke-width='1.2' d='M1 1.5 L6 6.5 L11 1.5'/></svg>") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 8px center !important;
+    background-size: 12px 8px !important;
+  }
+}
