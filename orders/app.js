@@ -938,10 +938,27 @@
     if (!when) return PREP_MINUTES;
     return Math.round((when.getTime() - Date.now()) / 60000);
   }
+  function readyFloorMs() {
+    return Date.now() + 5 * 60000;
+  }
+  function defaultPendingDue(o) {
+    var floor = readyFloorMs();
+    var ms;
+    if (isAsapOrder(o)) ms = Date.now() + PREP_MINUTES * 60000;
+    else {
+      var d = orderDueAt(o);
+      ms = d ? d.getTime() : Date.now() + PREP_MINUTES * 60000;
+    }
+    return ms < floor ? floor : ms;
+  }
+  function askedForLabel(o) {
+    if (isAsapOrder(o)) return "ASAP";
+    return o && o.pickup_at ? fmtTime(o.pickup_at) : "ASAP";
+  }
   function atDueFloor(o) {
     var when = currentDue(o);
     if (!when) return true;
-    return when.getTime() <= earliestDue(o) + 500;
+    return when.getTime() <= readyFloorMs() + 500;
   }
   function originalDue(o) {
     if (o && o.status === "new" && isAsapOrder(o)) return new Date(earliestDue(o));
@@ -949,24 +966,14 @@
   }
   function dueHero(o) {
     if (isAsapDue(o) && !state.timeSet) {
-      return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
-        '<div class="due-hero-time">ASAP</div></div>';
+      return '<div class="due-hero"><div class="due-hero-line">Ready ASAP</div></div>';
     }
     var when = currentDue(o);
     if (!when) return "";
-    var minsLabel = "";
-    if (o.status === "new" && isAsapOrder(o)) {
-      var mins = prepMinsFromPlaced(o);
-      if (mins < PREP_MINUTES) mins = PREP_MINUTES;
-      minsLabel = mins + " min";
-    } else if (o.status !== "new") {
-      var rem = dueMinsFromNow(o);
-      minsLabel = rem < 1 ? "now" : rem + " min";
-    }
-    return '<div class="due-hero"><div class="due-hero-label">Due</div>' +
-      '<div class="due-hero-time">' + esc(fmtTime(when)) + "</div>" +
-      (minsLabel ? '<div class="due-hero-mins">' + esc(minsLabel) + "</div>" : "") +
-      "</div>";
+    var rem = dueMinsFromNow(o);
+    var minsPart = rem < 1 ? "now" : "in " + rem + " min";
+    return '<div class="due-hero"><div class="due-hero-line">Ready at ' +
+      esc(fmtTime(when)) + " · " + esc(minsPart) + "</div></div>";
   }
   function slimCustomer(o) {
     var html = '<div class="incoming-cust"><div class="incoming-type">' + esc(fulfillShort(o)) + "</div>";
@@ -996,8 +1003,7 @@
   function ensurePendingDue(o) {
     if (!o) return;
     if (state.pendingDue && state.pendingDueId === o.id) return;
-    var d = isAsapOrder(o) ? earliestDue(o) : (orderDueAt(o) ? orderDueAt(o).getTime() : Date.now() + PREP_MINUTES * 60000);
-    state.pendingDue = d;
+    state.pendingDue = defaultPendingDue(o);
     state.pendingDueId = o.id;
   }
   function incomingActions(o) {
@@ -1023,24 +1029,22 @@
     ensurePendingDue(o);
     var floor = atDueFloor(o);
     var when = currentDue(o);
-    var orig = originalDue(o);
-    var offset = "";
-    if (orig && when) {
-      var dlt = Math.round((when.getTime() - orig.getTime()) / 60000);
-      if (dlt > 0) offset = '<div class="glance-remain">(+' + dlt + " min)</div>";
-      else if (dlt < 0) offset = '<div class="glance-remain">(−' + (-dlt) + " min)</div>";
-    }
-    var body = '<div class="due-hero"><div class="due-hero-label">Due</div>' +
-      (orig ? '<div class="due-hero-current">Currently ' + esc(fmtTime(orig)) + "</div>" : "") +
-      "</div>" +
-      '<div class="time-adj" role="group" aria-label="Change due time">' +
+    var mins = when ? Math.max(0, Math.round((when.getTime() - Date.now()) / 60000)) : 0;
+    var clock = when ? fmtTime(when) : "";
+    var acceptLabel = clock ? "Accept, ready at " + clock : "Accept";
+    var body = '<div class="time-adj-screen">' +
+      '<p class="time-asked">Customer asked for: ' + esc(askedForLabel(o)) + "</p>" +
+      '<div class="time-ready-label">Ready in</div>' +
+      '<div class="time-adj" role="group" aria-label="Ready in">' +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
           (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
-        '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + offset + "</div>" +
+        '<div class="time-adj-time">' + esc(mins + " min") + "</div>" +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
       "</div>" +
+      (clock ? '<div class="time-adj-at">at ' + esc(clock) + "</div>" : "") +
       (isUnpaidOnline(o) ? "" : '<div class="time-adj-accept">' +
-        '<button type="button" class="ue-btn ue-btn-accept" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button></div>');
+        '<button type="button" class="ue-btn ue-btn-accept" data-act="accept-time" data-id="' + o.id + '" aria-label="' + esc(acceptLabel) + '">' + esc(acceptLabel) + "</button></div>") +
+      "</div>";
     var actions = '<div class="ue-card-actions detail-btns">' +
       '<button type="button" class="time-decline" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
     return detailShell("Change time", "", orderBands(o), body, actions);
@@ -1222,14 +1226,15 @@
   function paintDetail(d, detailEl) {
     if (!detailEl) return;
     var key = detailPaintKey(d);
-    var mins = "";
-    if (!state.changingTime && !state.editing && d && findOrder(d.id) && !isAsapDue(d) && d.status !== "new") {
+    var line = "";
+    if (!state.changingTime && !state.editing && d && findOrder(d.id) && !isAsapDue(d)) {
       var rem = dueMinsFromNow(d);
-      mins = rem < 1 ? "now" : rem + " min";
+      var when = currentDue(d);
+      if (when) line = "Ready at " + fmtTime(when) + " · " + (rem < 1 ? "now" : "in " + rem + " min");
     }
     if (paintedDetailKey === key) {
-      var label = detailEl.querySelector(".due-hero-mins");
-      if (label && mins && label.textContent !== mins) label.textContent = mins;
+      var label = detailEl.querySelector(".due-hero-line");
+      if (label && line && label.textContent !== line) label.textContent = line;
       return;
     }
     paintedDetailKey = key;
@@ -1884,8 +1889,8 @@
       state.detail = o.id;
       state.detailFrom = null;
       state.pendingDueSaved = (state.timeSet && state.pendingDueId === o.id) ? state.pendingDue : null;
-      if (!state.timeSet && isAsapOrder(o)) {
-        state.pendingDue = earliestDue(o);
+      if (!state.timeSet) {
+        state.pendingDue = defaultPendingDue(o);
         state.pendingDueId = o.id;
       } else {
         ensurePendingDue(o);
@@ -1898,7 +1903,7 @@
       ensurePendingDue(o);
       var delta = parseInt(t.dataset.mins, 10) || 0;
       var next = currentDue(o).getTime() + delta * 60000;
-      var lo = earliestDue(o);
+      var lo = readyFloorMs();
       var hi = (o.created_at ? new Date(o.created_at).getTime() : Date.now()) + 300 * 60000;
       if (next < lo) next = lo;
       if (next > hi) next = hi;
