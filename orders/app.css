@@ -155,7 +155,7 @@ button.settings-head:active, button.detail-head:active {
 
 .panes { flex: 1; min-height: 0; background: var(--bg); }
 .pane { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0; }
-#orders-list { padding-bottom: 48px; }
+#orders-list { padding: 8px 20px 48px; }
 .wrap { width: 100%; }
 .group { margin-top: 10px; }
 .group h2 {
@@ -164,6 +164,58 @@ button.settings-head:active, button.detail-head:active {
 }
 .list { background: var(--bg); }
 .empty { color: var(--mute); padding: 16px 18px; background: transparent; }
+
+#orders-list .group { margin: 24px 0 0; }
+#orders-list .group:first-child { margin-top: 8px; }
+#orders-list .group h2 {
+  font-size: 14px; font-weight: 500; color: var(--mute);
+  margin: 0; padding: 0 2px 12px;
+  letter-spacing: .02em; text-transform: none;
+}
+#orders-list .list {
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#orders-list .group-orders .list,
+#orders-list .group-booked .list { gap: 12px; }
+#orders-list .card + .card { border-top: 0; }
+#orders-list .glance { background: var(--bg); overflow: hidden; }
+#orders-list .glance.is-new { border: 2px solid var(--ink); border-radius: 12px; }
+#orders-list .glance.is-live { border: 1px solid var(--line); border-radius: 12px; }
+#orders-list .glance-btn {
+  display: block; width: 100%; margin: 0; padding: 20px; min-height: 88px;
+  border: 0; background: transparent; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#orders-list .glance-btn:hover,
+#orders-list .glance-btn:active { background: transparent; color: inherit; }
+#orders-list .glance-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+}
+#orders-list .glance-name,
+#orders-list .glance-due {
+  font-size: 22px; line-height: 1.25; font-weight: 500; color: var(--ink);
+}
+#orders-list .glance-name { min-width: 0; overflow-wrap: anywhere; }
+#orders-list .glance-due { flex: none; white-space: nowrap; }
+#orders-list .glance-meta,
+#orders-list .glance-items {
+  margin-top: 8px; font-size: 16px; line-height: 1.4; font-weight: 400; color: var(--mute);
+}
+#orders-list .glance-items { overflow-wrap: anywhere; }
+#orders-list .glance-foot {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px;
+  margin-top: 12px; font-size: 16px; font-weight: 400; line-height: 1.3;
+}
+#orders-list .glance-total { color: var(--ink); }
+#orders-list .glance-pay { color: var(--mute); }
+#orders-list .glance-unpaid { color: var(--danger); font-size: 13px; font-weight: 400; }
+#orders-list .orders-empty {
+  margin: 40px 4px 0; padding: 0; font-size: 16px; font-weight: 400; color: var(--mute);
+}
 
 /* List rows (GloriaFood-like): icon + day, name, status, right-hand summary, arrow column */
 .card { padding: 0; background: var(--bg); }

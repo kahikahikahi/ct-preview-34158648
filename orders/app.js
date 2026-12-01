@@ -63,7 +63,6 @@
     lastOk: 0,
     seenBookings: loadSeen(),
     editing: null,
-    ackOrders: [],
     changingTime: false,
     timeSet: false,
     pendingDue: null,
@@ -278,11 +277,9 @@
 
 
   // ---------- sound (Web Audio, no files) ----------
-  var audio = null, master = null, audioUnlockBound = false, skipAlertAck = false;
+  var audio = null, master = null, audioUnlockBound = false;
   function audioIsRunning() { return !!(audio && audio.state === "running"); }
   function onAudioGesture(e) {
-    // First tap only unlocks audio so the new-order ring can start; don't treat it as "seen".
-    if (state.started && !audioIsRunning() && alertNewOrders().length) skipAlertAck = true;
     unlockAudio(true);
   }
   function armSilentAudioUnlock() {
@@ -361,31 +358,9 @@
       } catch (err) {}
     }
   }
-  function pruneAckOrders() {
-    var live = {};
-    newOrders().forEach(function (o) { live[o.id] = true; });
-    state.ackOrders = (state.ackOrders || []).filter(function (id) { return live[id]; });
-  }
-  function alertNewOrders() {
-    return newOrders().filter(function (o) { return state.ackOrders.indexOf(o.id) < 0; });
-  }
-  function ackIncoming(o) {
-    if (o && state.ackOrders.indexOf(o.id) < 0) state.ackOrders.push(o.id);
-  }
-  function ackAllAlertOrders() {
-    alertNewOrders().forEach(ackIncoming);
-    updateRinging();
-  }
-  function ackAlertsOnStaffTap() {
-    if (skipAlertAck) { skipAlertAck = false; return; }
-    if (!state.started || ringKind !== "order") return;
-    if (!alertNewOrders().length) return;
-    ackAllAlertOrders();
-  }
-  document.addEventListener("click", ackAlertsOnStaffTap, true);
   function updateRinging() {
     var kind = "";
-    if (state.started && alertNewOrders().length) kind = "order";
+    if (state.started && newOrders().length) kind = "order";
     else if (state.started && unseenBookings().length && !state.detail) kind = "booking";
     if (kind === ringKind) return;
     if (kind !== "order" && kind !== "booking") { stopRing(); return; }
@@ -751,17 +726,66 @@
     return html + "</div>";
   }
 
-  function orderCard(o) {
-    return '<article class="card">' +
-      summary(o.id, BAG_ICON, orderDay(o), o.customer_name, orderStatus(o), esc(money(o.total_cents)), orderDue(o), "", payShort(o)) +
-      "</article>";
+  function isTomorrowNZ(d) {
+    var p = nzParts(d instanceof Date ? d : new Date(d));
+    var parts = todayNZ().split("-");
+    var next = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + 1));
+    var y = next.getUTCFullYear();
+    var m = String(next.getUTCMonth() + 1);
+    var day = String(next.getUTCDate());
+    if (m.length < 2) m = "0" + m;
+    if (day.length < 2) day = "0" + day;
+    return p.year + "-" + p.month + "-" + p.day === y + "-" + m + "-" + day;
   }
-
-  function bookingCard(b) {
-    var acts = b.status === "pending" ? acceptDecline("booking", b.id) : "";
-    return '<article class="card">' +
-      summary(b.id, TABLE_ICON, bookingDayShort(b), b.name, bookingStatus(b), esc(String(b.party_size)) + PEOPLE_ICON, bookingDue(b), acts) +
-      "</article>";
+  function glanceWhen(d) {
+    if (!d) return "";
+    var dt = d instanceof Date ? d : new Date(d);
+    var time = fmtTime(dt);
+    if (!time) return "";
+    if (isTodayNZ(dt)) return time;
+    if (isTomorrowNZ(dt)) return "Tomorrow " + time;
+    return weekdayShort(dt) + " " + time;
+  }
+  function glanceDue(o) {
+    if (isAsapDue(o)) return "ASAP";
+    var when = orderDueAt(o);
+    return when ? glanceWhen(when) : "ASAP";
+  }
+  function itemsSummary(o) {
+    var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
+    return items.map(function (it) { return (Number(it.qty) || 1) + " × " + it.name; }).join(", ");
+  }
+  function fulfillShort(o) {
+    return (o && (o.fulfillment === "delivery" || o.pickup_type === "delivery")) ? "Delivery" : "Pickup";
+  }
+  function glancePay(o) {
+    if (o.payment_status === "paid") return "Paid";
+    if (o.payment_method === "online") return o.payment_status === "paid" ? "Paid" : "Pay online";
+    return "Pay at counter";
+  }
+  function glanceOrderCard(o, isNew) {
+    var unpaid = isUnpaidCounter(o);
+    var items = itemsSummary(o);
+    var html = '<article class="card glance' + (isNew ? " is-new" : " is-live") + '">' +
+      '<button type="button" class="glance-btn" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
+      '<div class="glance-title"><span class="glance-name">' + esc(o.customer_name) + '</span>' +
+      '<span class="glance-due">' + esc(glanceDue(o)) + "</span></div>" +
+      '<div class="glance-meta">' + esc(fulfillShort(o)) + "</div>" +
+      (items ? '<div class="glance-items">' + esc(items) + "</div>" : "") +
+      '<div class="glance-foot"><span class="glance-total">' + esc(money(o.total_cents)) + "</span>" +
+      '<span class="glance-pay">' + esc(glancePay(o)) + "</span>" +
+      (unpaid ? '<span class="glance-unpaid">Not paid</span>' : "") +
+      "</div></button></article>";
+    return html;
+  }
+  function glanceBookingCard(b, isNew) {
+    var when = glanceWhen(bookingDateTime(b));
+    var ppl = (b.party_size || 0) + (b.party_size === 1 ? " person" : " people");
+    return '<article class="card glance' + (isNew ? " is-new" : " is-live") + '">' +
+      '<button type="button" class="glance-btn" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
+      '<div class="glance-title"><span class="glance-name">' + esc(b.name) + '</span>' +
+      '<span class="glance-due">' + esc(when) + "</span></div>" +
+      '<div class="glance-meta">Booking · ' + esc(ppl) + "</div></button></article>";
   }
 
   function dueCard(o) {
@@ -918,7 +942,7 @@
   }
   function setAcceptBusy(btn, on) {
     if (!btn) return;
-    var row = btn.closest && btn.closest(".asap-presets");
+    var row = btn.closest && (btn.closest(".asap-presets") || btn.closest(".row-acts"));
     var list = row ? row.querySelectorAll("button") : [btn];
     Array.prototype.forEach.call(list, function (b) { b.disabled = on; });
   }
@@ -944,6 +968,7 @@
     });
   }
   function sendAccept(o, btn) {
+    if (isAsapOrder(o) && !state.timeSet) return sendAcceptMins(o, 0, btn);
     sendAcceptMins(o, acceptMinutes(o), btn);
   }
   function orderDetail(o) {
@@ -1177,15 +1202,21 @@
   function render() {
     var nw = newOrders(), pb = pendingBookings();
     if (state.loadedOnce) {
-      var fresh = nw.map(function (o) { return { t: o.created_at, h: orderCard(o) }; })
-        .concat(pb.map(function (b) { return { t: b.created_at, h: bookingCard(b) }; }))
+      var fresh = nw.map(function (o) { return { t: o.created_at, h: glanceOrderCard(o, true) }; })
+        .concat(pb.map(function (b) { return { t: b.created_at, h: glanceBookingCard(b, true) }; }))
         .sort(function (a, b) { return new Date(a.t) - new Date(b.t); });
-      fill("list-new", fresh.map(function (x) { return x.h; }).join(""), "No new orders.");
+      fill("list-new", fresh.map(function (x) { return x.h; }).join(""), "");
+      var newGroup = $("list-new") && $("list-new").parentNode;
+      if (newGroup) newGroup.hidden = !fresh.length;
       var prog = progressOrders(), booked = upcomingBookings();
-      fill("list-progress", prog.map(orderCard).join(""), "");
-      fill("list-booked", booked.map(bookingCard).join(""), "");
-      $("list-progress").parentNode.hidden = !prog.length;
-      $("list-booked").parentNode.hidden = !booked.length;
+      fill("list-progress", prog.map(function (o) { return glanceOrderCard(o, false); }).join(""), "");
+      var orderGroup = $("list-progress") && $("list-progress").parentNode;
+      if (orderGroup) orderGroup.hidden = !prog.length;
+      fill("list-booked", booked.map(function (b) { return glanceBookingCard(b, false); }).join(""), "");
+      var bookGroup = $("list-booked") && $("list-booked").parentNode;
+      if (bookGroup) bookGroup.hidden = !booked.length;
+      var empty = $("orders-empty");
+      if (empty) empty.hidden = !!(fresh.length || prog.length || booked.length);
     }
     var n = nw.length + pb.length;
     document.title = (n ? "(" + n + ") " : "") + "Café Turquoise Orders";
@@ -1230,8 +1261,6 @@
         return;
       }
     }
-
-    pruneAckOrders();
 
     if (state.detail && d) {
       state.tab = state.detailFrom === "history" ? "history" : "current";
@@ -1786,6 +1815,8 @@
     }
     if (act === "change-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
+      state.detail = o.id;
+      state.detailFrom = null;
       state.pendingDueSaved = (state.timeSet && state.pendingDueId === o.id) ? state.pendingDue : null;
       if (!state.timeSet && isAsapOrder(o)) {
         state.pendingDue = earliestDue(o);
