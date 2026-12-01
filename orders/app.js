@@ -1017,19 +1017,25 @@
     var floor = atDueFloor(o);
     var when = currentDue(o);
     var orig = originalDue(o);
+    var offset = "";
+    if (orig && when) {
+      var dlt = Math.round((when.getTime() - orig.getTime()) / 60000);
+      if (dlt > 0) offset = '<div class="glance-remain">(+' + dlt + " min)</div>";
+      else if (dlt < 0) offset = '<div class="glance-remain">(−' + (-dlt) + " min)</div>";
+    }
     var body = '<div class="due-hero"><div class="due-hero-label">Due</div>' +
       (orig ? '<div class="due-hero-current">Currently ' + esc(fmtTime(orig)) + "</div>" : "") +
       "</div>" +
       '<div class="time-adj" role="group" aria-label="Change due time">' +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
           (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
-        '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + "</div>" +
+        '<div class="time-adj-time">' + esc(when ? fmtTime(when) : "") + offset + "</div>" +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
       "</div>" +
       (isUnpaidOnline(o) ? "" : '<div class="time-adj-accept">' +
         '<button type="button" class="ue-btn ue-btn-accept" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button></div>');
     var actions = '<div class="ue-card-actions detail-btns">' +
-      '<button type="button" class="ue-btn ue-btn-ghost" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
+      '<button type="button" class="time-decline" data-act="decline" data-id="' + o.id + '">Decline</button></div>';
     return detailShell("Change time", "", orderBands(o), body, actions);
   }
   function setAcceptBusy(btn, on) {
@@ -1924,10 +1930,7 @@
     if (act === "accept-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
       ensurePendingDue(o);
-      state.timeSet = true;
-      state.pendingDueSaved = null;
-      state.changingTime = false;
-      return render();
+      return sendAcceptMins(o, acceptMinutes(o), t);
     }
     if (act === "accept" && (o = findOrder(id))) {
       return sendAccept(o, t);
