@@ -427,23 +427,12 @@
     if (o.created_at) return new Date(new Date(o.created_at).getTime() + PREP_MINUTES * 60000);
     return null;
   }
-  function isDueNow(o) {
-    if (o.status === "ready" || o.status === "collected") return true;
-    if (o.status === "accepted" || o.status === "preparing") {
-      var t = orderDueAt(o);
-      return !!(t && t.getTime() <= Date.now());
-    }
-    return false;
-  }
   function progressOrders() {
     return state.orders.filter(function (o) {
-      return (o.status === "accepted" || o.status === "preparing") && !isDueNow(o);
+      return o.status === "accepted" || o.status === "preparing" || o.status === "ready";
     }).sort(function (a, b) {
       return (orderDueAt(a) || 0) - (orderDueAt(b) || 0);
     });
-  }
-  function liveDueOrders() {
-    return state.orders.filter(isDueNow);
   }
   function pendingBookings() { return state.bookings.filter(function (b) { return b.status === "pending"; }); }
   function upcomingBookings() {
@@ -937,8 +926,11 @@
     var list = row ? row.querySelectorAll("button") : [btn];
     Array.prototype.forEach.call(list, function (b) { b.disabled = on; });
   }
+  var acceptBusyId = null;
   function sendAcceptMins(o, mins, btn) {
     if (o.payment_method === "online" && o.payment_status !== "paid") return toast("This online order is not paid.", true);
+    if (acceptBusyId) return;
+    acceptBusyId = o.id;
     setAcceptBusy(btn, true);
     sb.rpc("accept_order", { p_order_id: o.id, p_minutes: mins }).then(function (r) {
       if (r.error) throw r.error;
@@ -946,8 +938,14 @@
       clearIncomingState();
       state.detail = null;
       toast(o.customer_name + "'s order accepted" + (mins === 0 ? ", pickup ASAP" : (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : "")));
+      acceptBusyId = null;
       refresh();
-    }).catch(function (e) { setAcceptBusy(btn, false); toast(errMsg(e), true); refresh(); });
+    }).catch(function (e) {
+      acceptBusyId = null;
+      setAcceptBusy(btn, false);
+      toast(errMsg(e), true);
+      refresh();
+    });
   }
   function sendAccept(o, btn) {
     sendAcceptMins(o, acceptMinutes(o), btn);
@@ -1003,6 +1001,7 @@
     var el = $("order-takeover");
     if (!el) return;
     if (!on) stopRing();
+    if (on) closeNav();
     el.hidden = !on;
     document.body.classList.toggle("has-takeover", !!on);
     if (on) {
@@ -1074,6 +1073,127 @@
     });
   }
 
+
+  var paintedDetailKey = null;
+  function detailPaintKey(d) {
+    return [
+      state.detail, !!state.changingTime, !!state.editing, !!state.timeSet, !!state.fromIncoming,
+      state.pendingDue, d && d.status, d && d.updated_at, d && d.ready_at, d && d.accepted_at,
+      d && d.payment_status, d && d.notes
+    ].join("|");
+  }
+  function paintDetail(d, detailEl) {
+    if (!detailEl) return;
+    var key = detailPaintKey(d);
+    var mins = "";
+    if (!state.changingTime && !state.editing && d && findOrder(d.id) && !isAsapDue(d) && d.status !== "new") {
+      var rem = dueMinsFromNow(d);
+      mins = rem < 1 ? "now" : rem + " min";
+    }
+    if (paintedDetailKey === key) {
+      var label = detailEl.querySelector(".due-hero-mins");
+      if (label && mins && label.textContent !== mins) label.textContent = mins;
+      return;
+    }
+    paintedDetailKey = key;
+    if (state.changingTime && findOrder(state.detail) && findOrder(state.detail).status === "new") {
+      detailEl.innerHTML = timeAdjustScreen(d);
+    } else {
+      detailEl.innerHTML = findOrder(state.detail) ? orderDetail(d) : bookingDetail(d);
+    }
+    if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
+  }
+
+  var histLock = false;
+  var histDepth = 0;
+  function viewSig() {
+    return [state.tab, state.detail || "", !!state.changingTime, !!state.editing].join("|");
+  }
+  var lastViewSig = null;
+  function rememberView() {
+    lastViewSig = viewSig();
+  }
+  function viewDepth(sig) {
+    var p = String(sig || "").split("|");
+    if (p[3] === "true" || p[2] === "true") return 2;
+    if (p[1]) return 1;
+    return 0;
+  }
+  function pushAppView() {
+    if (histLock || !state.started) { rememberView(); return; }
+    var now = viewSig();
+    var prev = lastViewSig;
+    if (!prev || prev === now) { rememberView(); return; }
+    var pd = viewDepth(prev), nd = viewDepth(now);
+    if (nd > pd || (nd === 0 && pd === 0)) {
+      rememberView();
+      try { history.pushState({ ct: true, view: now }, ""); histDepth++; } catch (e) {}
+      return;
+    }
+    if (nd < pd && histDepth > 0) {
+      histLock = true;
+      histDepth--;
+      rememberView();
+      try { history.back(); } catch (e) {}
+      histLock = false;
+      return;
+    }
+    rememberView();
+    try { history.replaceState({ ct: true, view: now }, ""); } catch (e) {}
+  }
+  function goBackInApp(fromButton) {
+    if (fromButton && histDepth > 0) {
+      histDepth--;
+      try { history.back(); return; } catch (e) {}
+    }
+    if (state.changingTime) {
+      state.changingTime = false;
+      if (state.timeSet && state.pendingDueSaved != null) state.pendingDue = state.pendingDueSaved;
+      else if (!state.timeSet) {
+        var cur = findOrder(state.detail);
+        if (cur && isAsapOrder(cur)) {
+          state.pendingDue = earliestDue(cur);
+          state.pendingDueId = cur.id;
+        }
+      }
+      state.pendingDueSaved = null;
+      paintedDetailKey = null;
+      render();
+      rememberView();
+      return;
+    }
+    if (state.editing) {
+      return saveEdit().then(function () { paintedDetailKey = null; render(); rememberView(); }).catch(function (e) { toast(errMsg(e), true); });
+    }
+    clearIncomingState();
+    state.detail = null;
+    if (state.detailFrom === "history" || state.detailFrom === "due") {
+      state.detailFrom = null;
+      state.tab = "history";
+    }
+    paintedDetailKey = null;
+    render();
+    rememberView();
+  }
+  window.addEventListener("popstate", function (e) {
+    if (!state.started || histLock) return;
+    histLock = true;
+    if (state.changingTime || state.editing || state.detail) {
+      goBackInApp(false);
+    } else if (state.tab !== "current") {
+      state.tab = "current";
+      state.detail = null;
+      state.detailFrom = null;
+      state.editing = null;
+      clearIncomingState();
+      closeNav();
+      showPanes();
+      render();
+    }
+    rememberView();
+    histLock = false;
+  });
+
   function render() {
     var nw = newOrders(), pb = pendingBookings();
     if (state.loadedOnce) {
@@ -1108,6 +1228,7 @@
         renderPages();
         setConn();
         updateRinging();
+        pushAppView();
         return;
       }
     }
@@ -1122,12 +1243,12 @@
         if (listEl) listEl.hidden = true;
         if (detailEl) {
           detailEl.hidden = false;
-          detailEl.innerHTML = timeAdjustScreen(ch);
-          if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
+          paintDetail(ch, detailEl);
         }
         renderPages();
         setConn();
         updateRinging();
+        pushAppView();
         return;
       }
     }
@@ -1143,6 +1264,7 @@
       renderPages();
       setConn();
       updateRinging();
+      pushAppView();
       return;
     }
     showTakeover(false);
@@ -1154,9 +1276,9 @@
       if (state.tab !== "current") $("pane-" + state.tab).hidden = true;
       listEl.hidden = true;
       detailEl.hidden = false;
-      detailEl.innerHTML = findOrder(state.detail) ? orderDetail(d) : bookingDetail(d);
-      if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
+      paintDetail(d, detailEl);
     } else if (listEl && detailEl) {
+      paintedDetailKey = null;
       showPanes();
       listEl.hidden = false;
       detailEl.hidden = true;
@@ -1165,6 +1287,7 @@
     renderPages();
     setConn();
     updateRinging();
+    pushAppView();
   }
 
   function renderPages() {
@@ -1214,6 +1337,11 @@
     var days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     var box = $("hours-list");
     if (!box) return;
+    var ae = document.activeElement;
+    if (ae && box.contains(ae) && ae.getAttribute && ae.getAttribute("data-hours")) {
+      updateHoursChrome();
+      return;
+    }
     box.innerHTML = days.map(function (day) {
       var wins = hoursOf(day);
       var inputs = (wins.length ? wins : [[11 * 60, 21 * 60]]).map(function (w, i) {
@@ -1225,6 +1353,9 @@
       }).join("");
       return '<div class="hours-day"><span class="hours-name">' + day + "</span>" + inputs + "</div>";
     }).join("");
+    updateHoursChrome();
+  }
+  function updateHoursChrome() {
     var today = todayNZ();
     var st = $("hours-status");
     var closedToday = state.closedOn === today;
@@ -1262,7 +1393,10 @@
   function setTab(tab) {
     if (PAGES.indexOf(tab) < 0) tab = "current";
     state.tab = tab;
-    if (tab !== "current") { state.detail = null; state.detailFrom = null; clearIncomingState(); }
+    state.detail = null;
+    state.detailFrom = null;
+    state.editing = null;
+    clearIncomingState();
     closeNav();
     showPanes();
     if (tab === "history") loadDue(false);
@@ -1273,13 +1407,14 @@
   var DUE_PAGE = 50;
   function dueList() {
     var seen = {}, rows = [];
-    liveDueOrders().concat(state.dueCollected).forEach(function (o) {
+    state.dueCollected.forEach(function (o) {
       if (seen[o.id]) return;
       seen[o.id] = true;
       rows.push(o);
     });
     rows.sort(function (a, b) {
-      var da = orderDueAt(a), db = orderDueAt(b);
+      var da = orderDueAt(a) || new Date(a.updated_at || a.created_at || 0);
+      var db = orderDueAt(b) || new Date(b.updated_at || b.created_at || 0);
       return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
     });
     return rows;
@@ -1590,14 +1725,22 @@
     lines.push("");
     printHtml(docketHtml(lines, big));
   }
+  var collectBusyId = null;
   function collectOrder(o) {
-    if (!o) return;
+    if (!o || collectBusyId) return;
+    collectBusyId = o.id;
     sb.rpc("collect_order", { p_order_id: o.id }).then(function (r) {
       if (r.error) throw r.error;
       toast((o.customer_name || "Order") + " picked up");
       state.detail = null;
+      var copy = {};
+      Object.keys(o).forEach(function (k) { copy[k] = o[k]; });
+      copy.status = "collected";
+      copy.updated_at = new Date().toISOString();
+      state.dueCollected = [copy].concat(state.dueCollected.filter(function (x) { return x.id !== o.id; }));
+      collectBusyId = null;
       refresh();
-    }).catch(function (e) { toast(errMsg(e), true); });
+    }).catch(function (e) { collectBusyId = null; toast(errMsg(e), true); });
   }
 
   // ---------- actions ----------
@@ -1674,29 +1817,7 @@
         .catch(function (e) { toast(errMsg(e), true); });
     }
     if (act === "back") {
-      if (state.changingTime) {
-        state.changingTime = false;
-        if (state.timeSet && state.pendingDueSaved != null) state.pendingDue = state.pendingDueSaved;
-        else if (!state.timeSet) {
-          var cur = findOrder(state.detail);
-          if (cur && isAsapOrder(cur)) {
-            state.pendingDue = earliestDue(cur);
-            state.pendingDueId = cur.id;
-          }
-        }
-        state.pendingDueSaved = null;
-        return render();
-      }
-      if (state.editing) {
-        return saveEdit().then(function () { render(); }).catch(function (e) { toast(errMsg(e), true); });
-      }
-      clearIncomingState();
-      state.detail = null;
-      if (state.detailFrom === "due") {
-        state.detailFrom = null;
-        state.tab = "history";
-      }
-      return render();
+      return goBackInApp(true);
     }
     if (act === "view-incoming") {
       if (takeoverUnlockOnly) {
@@ -1972,6 +2093,8 @@
     state.started = true;
     requestWakeLock();
     unlockAudio();
+    try { history.replaceState({ ct: true, view: viewSig() }, ""); } catch (e) {}
+    rememberView();
     setTab(state.tab);
     tick(); clockTimer = setInterval(tick, 15000);
     loadMenu();
