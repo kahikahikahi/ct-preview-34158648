@@ -1779,20 +1779,27 @@
       return (state.groups[k] || k) + ": " + txt;
     }).filter(Boolean);
   }
-  function docketHtml(lines, bigIdxs) {
+  function docketPayStamp(o) {
+    return (o && o.payment_status === "paid") ? "PAID" : "NOT PAID – PAY AT COUNTER";
+  }
+  function docketHtml(lines, bigIdxs, payIdxs) {
     function escText(s) {
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
     var body = lines.map(function (line, i) {
-      var cls = (bigIdxs || []).indexOf(i) >= 0 ? " class=\"big\"" : "";
+      var cls = "";
+      if ((payIdxs || []).indexOf(i) >= 0) cls = " class=\"pay\"";
+      else if ((bigIdxs || []).indexOf(i) >= 0) cls = " class=\"big\"";
       return "<div" + cls + ">" + (escText(line) || "&nbsp;") + "</div>";
     }).join("");
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Docket</title><style>" +
-      "@page{size:80mm auto;margin:4mm}html,body{margin:0;padding:0;background:#fff;color:#000}" +
-      "body{width:72mm;margin:0 auto;font-family:\"Courier New\",Courier,ui-monospace,monospace;" +
-      "font-size:12px;line-height:1.25;color:#000}" +
+      "@page{size:80mm auto;margin:3mm}html,body{margin:0;padding:0;background:#fff;color:#000}" +
+      "body{width:42ch;max-width:100%;margin:0 auto;font-family:\"Courier New\",Courier,ui-monospace,monospace;" +
+      "font-size:11px;line-height:1.25;color:#000}" +
       ".docket div{white-space:pre;font-weight:400}" +
-      ".docket div.big{font-size:22px;font-weight:700;text-align:center;line-height:1.2;margin:4px 0}" +
+      ".docket div.big{font-size:20px;font-weight:700;text-align:center;line-height:1.2;margin:4px 0}" +
+      ".docket div.pay{font-size:16px;font-weight:700;text-align:center;line-height:1.25;margin:8px 0 6px;" +
+      "white-space:normal;letter-spacing:0.04em}" +
       "@media print{body{background:#fff;color:#000}}" +
       "</style></head><body><div class=\"docket\">" + body + "</div></body></html>";
   }
@@ -1822,8 +1829,21 @@
   }
   function testPrint() {
     var when = fmtStamp(new Date());
-    var lines = ["", docketCenter("Café Turquoise", 42), "", "TEST PRINT", "", docketCenter(when, 42), ""];
-    printHtml(docketHtml(lines, [3]));
+    var cols = 42, lines = [], pay = [];
+    lines.push("");
+    lines.push(docketCenter("Café Turquoise", cols));
+    lines.push("");
+    lines.push("TEST PRINT");
+    lines.push("");
+    lines.push(docketCenter(when, cols));
+    lines.push(new Array(cols + 1).join("-"));
+    pay.push(lines.length);
+    lines.push("PAID");
+    lines.push(new Array(cols + 1).join("-"));
+    pay.push(lines.length);
+    lines.push("NOT PAID – PAY AT COUNTER");
+    lines.push("");
+    printHtml(docketHtml(lines, [3], pay));
   }
   function reprintOrder(o) {
     if (!o) return;
@@ -1838,7 +1858,6 @@
     lines.push(pickupDocketLine(o));
     lines.push("");
     if (o.phone) lines.push(displayPhone(o.phone));
-    lines.push(payPlain(o));
     lines.push(new Array(cols + 1).join("-"));
     var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
     items.forEach(function (it, n) {
@@ -1858,9 +1877,12 @@
     var left = "TOTAL", right = docketMoney(o.total_cents);
     lines.push(left + (new Array(cols - left.length - right.length + 1).join(" ")) + right);
     lines.push(new Array(cols + 1).join("-"));
+    var pay = [lines.length];
+    lines.push(docketPayStamp(o));
+    lines.push("");
     lines.push("Printed  " + fmtStamp(new Date()));
     lines.push("");
-    printHtml(docketHtml(lines, big));
+    printHtml(docketHtml(lines, big, pay));
   }
   var collectBusyId = null;
   function collectOrder(o) {
