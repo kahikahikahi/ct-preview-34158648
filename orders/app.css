@@ -839,23 +839,21 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: stretch;
   gap: 16px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 8px 20px 28px;
-  scroll-padding-inline: 20px;
   -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x proximity;
 }
 .ue-card {
   position: relative;
-  scroll-margin-inline-start: 20px;
-  flex: 0 0 calc((100% - 32px - 28px) / 3);
-  max-width: 380px;
-  min-width: 260px;
-  height: 100%;
-  min-height: 0;
+  flex: none;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: auto;
   display: flex;
   flex-direction: column;
   background: #ececec;
@@ -864,7 +862,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   box-shadow: none;
   overflow: hidden;
   padding: 0 8px 8px 0;
-  scroll-snap-align: start;
   z-index: 0;
 }
 .ue-card.is-new { background: #cfe8e8; }
@@ -898,7 +895,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   cursor: pointer;
   appearance: none;
   -webkit-tap-highlight-color: transparent;
-  overflow: auto;
+  overflow: visible;
 }
 .ue-card-body:hover, .ue-card-body:active { background: transparent; color: inherit; }
 
@@ -1065,11 +1062,15 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   text-align: center;
 }
 
-@media (max-width: 960px) {
-  .ue-card { flex-basis: calc((100% - 16px - 28px) / 2); }
-}
-@media (max-width: 639px) {
-  .ue-card { flex-basis: calc(100% - 36px); max-width: none; }
+@media (min-width: 961px) {
+  .orders-board {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    align-content: start;
+    grid-auto-rows: min-content;
+  }
+  .ue-card { height: auto; min-height: min-content; }
 }
 
 /* Order page: closer to Uber detail, CT branding */

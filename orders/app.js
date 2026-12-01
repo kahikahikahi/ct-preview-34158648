@@ -1114,9 +1114,9 @@
   function paintBoard(html) {
     var el = $("orders-board");
     if (!el) return;
-    var left = el.scrollLeft;
+    var top = el.scrollTop;
     el.innerHTML = html || "";
-    el.scrollLeft = left;
+    el.scrollTop = top;
   }
 
 
