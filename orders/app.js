@@ -64,6 +64,7 @@
     seenBookings: loadSeen(),
     editing: null,
     changingTime: false,
+    timeFrom: null,
     timeSet: false,
     pendingDue: null,
     pendingDueId: null,
@@ -319,6 +320,7 @@
     state.detail = null;
     state.detailFrom = null;
     state.editing = null;
+    state.timeFrom = null;
     clearIncomingState();
     paintedDetailKey = null;
     showPanes();
@@ -1066,6 +1068,7 @@
       var row = r.data && r.data[0];
       clearIncomingState();
       state.detail = null;
+      state.timeFrom = null;
       toast(o.customer_name + "'s order accepted" + (mins === 0 ? ", pickup ASAP" : (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : "")));
       acceptBusyId = null;
       refresh();
@@ -1248,6 +1251,8 @@
 
   var histLock = false;
   var histDepth = 0;
+  var pendingPops = 0;
+  var listScroll = { current: 0, history: 0 };
   function viewSig() {
     return [state.tab, state.detail || "", !!state.changingTime, !!state.editing].join("|");
   }
@@ -1261,35 +1266,78 @@
     if (p[1]) return 1;
     return 0;
   }
+  function saveListScroll() {
+    var list = $("orders-list");
+    var board = $("orders-board");
+    if (board && list && !list.hidden) listScroll.current = board.scrollTop;
+    var hist = $("pane-history");
+    if (hist && !hist.hidden) listScroll.history = hist.scrollTop;
+  }
+  function restoreListScroll() {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (state.detail || state.changingTime || state.editing) return;
+        if (state.tab === "current") {
+          var board = $("orders-board");
+          if (board) board.scrollTop = listScroll.current;
+        } else if (state.tab === "history") {
+          var hist = $("pane-history");
+          if (hist) hist.scrollTop = listScroll.history;
+        }
+      });
+    });
+  }
+  function popAppHistory(n) {
+    n = Math.min(Math.max(0, n | 0), histDepth);
+    if (n < 1) return;
+    histDepth -= n;
+    pendingPops += n;
+    histLock = true;
+    try { history.go(-n); } catch (e) {
+      pendingPops = Math.max(0, pendingPops - n);
+      if (pendingPops < 1) histLock = false;
+    }
+  }
   function pushAppView() {
     if (histLock || !state.started) { rememberView(); return; }
     var now = viewSig();
     var prev = lastViewSig;
     if (!prev || prev === now) { rememberView(); return; }
     var pd = viewDepth(prev), nd = viewDepth(now);
-    if (nd > pd || (nd === 0 && pd === 0)) {
-      rememberView();
+    var prevTab = String(prev).split("|")[0];
+    var nowTab = String(now).split("|")[0];
+    rememberView();
+    if (nd > pd) {
       try { history.pushState({ ct: true, view: now }, ""); histDepth++; } catch (e) {}
       return;
     }
-    if (nd < pd && histDepth > 0) {
-      histLock = true;
-      histDepth--;
-      rememberView();
-      try { history.back(); } catch (e) {}
-      histLock = false;
+    if (nd < pd) {
+      popAppHistory(pd - nd);
       return;
     }
-    rememberView();
+    // Same stack depth: tab changes at the board/settings/menu/history level.
+    if (nd === 0 && pd === 0) {
+      if (nowTab === "current" && prevTab !== "current") {
+        popAppHistory(histDepth);
+        return;
+      }
+      if (nowTab !== "current" && prevTab === "current") {
+        try { history.pushState({ ct: true, view: now }, ""); histDepth++; } catch (e) {}
+        return;
+      }
+      try { history.replaceState({ ct: true, view: now }, ""); } catch (e) {}
+      return;
+    }
     try { history.replaceState({ ct: true, view: now }, ""); } catch (e) {}
   }
   function goBackInApp(fromButton) {
     if (fromButton && histDepth > 0) {
-      histDepth--;
       try { history.back(); return; } catch (e) {}
     }
     if (state.changingTime) {
+      var timeFrom = state.timeFrom;
       state.changingTime = false;
+      state.timeFrom = null;
       if (state.timeSet && state.pendingDueSaved != null) state.pendingDue = state.pendingDueSaved;
       else if (!state.timeSet) {
         var cur = findOrder(state.detail);
@@ -1300,6 +1348,10 @@
       }
       state.pendingDueSaved = null;
       paintedDetailKey = null;
+      if (timeFrom !== "detail") {
+        clearIncomingState();
+        state.detail = null;
+      }
       render();
       rememberView();
       return;
@@ -1308,12 +1360,12 @@
       return saveEdit().then(function () { paintedDetailKey = null; render(); rememberView(); }).catch(function (e) { toast(errMsg(e), true); });
     }
     if (state.detail) {
+      var fromHist = state.detailFrom === "history" || state.detailFrom === "due";
       clearIncomingState();
       state.detail = null;
-      if (state.detailFrom === "history" || state.detailFrom === "due") {
-        state.detailFrom = null;
-        state.tab = "history";
-      }
+      state.detailFrom = null;
+      state.timeFrom = null;
+      if (fromHist) state.tab = "history";
       paintedDetailKey = null;
       render();
       rememberView();
@@ -1323,6 +1375,7 @@
       state.tab = "current";
       state.detail = null;
       state.detailFrom = null;
+      state.timeFrom = null;
       state.editing = null;
       clearIncomingState();
       closeNav();
@@ -1332,7 +1385,16 @@
     }
   }
   window.addEventListener("popstate", function (e) {
-    if (!state.started || histLock) return;
+    if (!state.started) return;
+    if (histLock || pendingPops > 0) {
+      if (pendingPops > 0) {
+        pendingPops--;
+        if (pendingPops < 1) histLock = false;
+      }
+      rememberView();
+      return;
+    }
+    if (histDepth > 0) histDepth--;
     histLock = true;
     goBackInApp(false);
     rememberView();
@@ -1387,7 +1449,7 @@
 
     var detailEl = $("order-detail"), listEl = $("orders-list");
     var d = state.detail ? (findOrder(state.detail) || findBooking(state.detail)) : null;
-    if (state.detail && !d) { state.detail = null; state.editing = null; }
+    if (state.detail && !d) { state.detail = null; state.editing = null; state.timeFrom = null; state.changingTime = false; }
     document.body.classList.remove("split");
 
     if (state.editing) {
@@ -1440,6 +1502,7 @@
       listEl.hidden = false;
       detailEl.hidden = true;
       detailEl.innerHTML = "";
+      restoreListScroll();
     }
     renderPages();
     setConn();
@@ -1508,9 +1571,11 @@
 
   function setTab(tab) {
     if (PAGES.indexOf(tab) < 0) tab = "current";
+    saveListScroll();
     state.tab = tab;
     state.detail = null;
     state.detailFrom = null;
+    state.timeFrom = null;
     state.editing = null;
     clearIncomingState();
     closeNav();
@@ -1805,6 +1870,7 @@
       if (r.error) throw r.error;
       toast((o.customer_name || "Order") + " picked up");
       state.detail = null;
+      state.timeFrom = null;
       var copy = {};
       Object.keys(o).forEach(function (k) { copy[k] = o[k]; });
       copy.status = "collected";
@@ -1886,8 +1952,10 @@
     }
     if (act === "change-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
+      var fromDetail = !!(state.detail && String(state.detail) === String(o.id) && !state.changingTime);
+      state.timeFrom = fromDetail ? "detail" : "board";
+      if (!fromDetail) saveListScroll();
       state.detail = o.id;
-      state.detailFrom = null;
       state.pendingDueSaved = (state.timeSet && state.pendingDueId === o.id) ? state.pendingDue : null;
       if (!state.timeSet) {
         state.pendingDue = defaultPendingDue(o);
@@ -1930,6 +1998,7 @@
       return;
     }
     if (act === "expand") {
+      saveListScroll();
       state.detailFrom = state.tab === "history" ? "history" : null;
       state.detail = id;
       state.changingTime = false;
