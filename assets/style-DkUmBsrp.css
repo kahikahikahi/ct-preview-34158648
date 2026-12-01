@@ -2127,3 +2127,13 @@ html body .bk-panel .bk-field select {
   .op-live-item{border-top-color:#2a2a2a}
   .op-live-status,.op-live-items,.op-live-notes{color:#9a9a9a}
 }
+
+/* Confirm / your-orders step: same as the cart step so the list isn't buried under the menu on a phone. */
+.op-step-confirm .op-pills,
+.op-step-confirm .op-menu-card,
+.op-step-confirm .op-cart-h,
+.op-step-confirm .op-mobile-bar,
+.op-step-confirm .op-co{display:none!important}
+.op-step-confirm .op-layout{grid-template-columns:minmax(0,1fr);max-width:640px;margin-left:auto;margin-right:auto}
+.op-step-confirm .op-cart-card{position:static!important;max-height:none!important;overflow:visible!important}
+.op-step-confirm .op-scroll{padding-bottom:32px!important}
