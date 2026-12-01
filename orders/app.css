@@ -446,28 +446,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   font-weight: 500;
 }
 
-/* New-order takeover: full screen, tap anywhere. */
-.takeover {
-  position: fixed; inset: 0; z-index: 8;
-  background: var(--accent); color: #ffffff;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  text-align: center;
-  padding: 32px 24px;
-  margin: 0; border: 0;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  font: inherit; font-weight: 400;
-}
-.takeover:hover { background: var(--accent); color: #ffffff; }
-.takeover:active { background: #0a5252; color: #ffffff; }
-.takeover-title {
-  margin: 0; font-size: 32px; font-weight: 400; line-height: 1.25; color: #ffffff;
-}
-.takeover-hint {
-  margin: 14px 0 0; font-size: 20px; font-weight: 400; line-height: 1.3; color: #ffffff;
-}
-
 /* Edit order: large steppers, no boxes or tap flash. */
 .edit-items { list-style: none; margin: 0; padding: 0; }
 .edit-items li { padding: 16px 0; }
@@ -821,12 +799,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .settings-row.off .switch::after, .menu-row.off .switch::after { background: #000000; }
   .toast { background: #eaeaea; color: #000000; }
   .toast.bad { background: var(--danger); color: #eaeaea; }
-  .takeover, .takeover:hover {
-    background: var(--accent);
-    color: #ffffff;
-  }
-  .takeover:active { background: #0a5252; color: #ffffff; }
-  .takeover-title, .takeover-hint { color: #ffffff; }
   .edit-remove, .edit-remove:hover, .edit-remove:active,
   .edit-note-label { color: #eaeaea; }
   .edit-note { border-bottom-color: #eaeaea; background: #000000; color: #eaeaea; }

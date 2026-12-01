@@ -64,7 +64,6 @@
     seenBookings: loadSeen(),
     editing: null,
     ackOrders: [],
-    fromIncoming: false,
     changingTime: false,
     timeSet: false,
     pendingDue: null,
@@ -176,7 +175,7 @@
 
   function show(screen) {
     ["login", "denied", "app"].forEach(function (s) { $("screen-" + s).hidden = s !== screen; });
-    if (screen !== "app") { closeNav(); showTakeover(false); }
+    if (screen !== "app") closeNav();
   }
 
   function alertGain() { return Math.max(0, Math.min(100, Number(state.volume) || 0)) / 100; }
@@ -279,18 +278,11 @@
 
 
   // ---------- sound (Web Audio, no files) ----------
-  var audio = null, master = null, audioUnlockBound = false, takeoverUnlockOnly = false;
+  var audio = null, master = null, audioUnlockBound = false, skipAlertAck = false;
   function audioIsRunning() { return !!(audio && audio.state === "running"); }
-  function takeoverVisible() {
-    var el = $("order-takeover");
-    return !!(el && !el.hidden);
-  }
   function onAudioGesture(e) {
-    var onTakeover = !!(e && e.target && e.target.closest && e.target.closest("#order-takeover"));
-    // Autoplay: the first tap on ORDER RECEIVED must unlock and start the
-    // loop on that screen, not dismiss it (otherwise the ring begins after
-    // the order screen has already opened).
-    if (onTakeover && takeoverVisible() && !audioIsRunning()) takeoverUnlockOnly = true;
+    // First tap only unlocks audio so the new-order ring can start; don't treat it as "seen".
+    if (state.started && !audioIsRunning() && alertNewOrders().length) skipAlertAck = true;
     unlockAudio(true);
   }
   function armSilentAudioUnlock() {
@@ -319,8 +311,6 @@
     function after(ok) {
       if (ok && audio.state === "running") {
         disarmSilentAudioUnlock();
-        // Only ring if the received screen is still showing — never start
-        // the alert as a side-effect of the dismiss tap or a late resume.
         updateRinging();
       } else {
         armSilentAudioUnlock();
@@ -379,19 +369,23 @@
   function alertNewOrders() {
     return newOrders().filter(function (o) { return state.ackOrders.indexOf(o.id) < 0; });
   }
-  function oldestAlertOrder() {
-    var nw = alertNewOrders();
-    return nw.length ? nw[0] : null;
-  }
   function ackIncoming(o) {
     if (o && state.ackOrders.indexOf(o.id) < 0) state.ackOrders.push(o.id);
-    stopRing();
   }
+  function ackAllAlertOrders() {
+    alertNewOrders().forEach(ackIncoming);
+    updateRinging();
+  }
+  function ackAlertsOnStaffTap() {
+    if (skipAlertAck) { skipAlertAck = false; return; }
+    if (!state.started || ringKind !== "order") return;
+    if (!alertNewOrders().length) return;
+    ackAllAlertOrders();
+  }
+  document.addEventListener("click", ackAlertsOnStaffTap, true);
   function updateRinging() {
     var kind = "";
-    // Order alert is tied to the ORDER RECEIVED screen only — never the
-    // order / accept screen after that screen has been tapped past.
-    if (state.started && takeoverVisible()) kind = "order";
+    if (state.started && alertNewOrders().length) kind = "order";
     else if (state.started && unseenBookings().length && !state.detail) kind = "booking";
     if (kind === ringKind) return;
     if (kind !== "order" && kind !== "booking") { stopRing(); return; }
@@ -861,7 +855,6 @@
     return n;
   }
   function clearIncomingState() {
-    state.fromIncoming = false;
     state.changingTime = false;
     state.timeSet = false;
     state.pendingDue = null;
@@ -893,11 +886,10 @@
   }
   function incomingOrderDetail(o) {
     ensurePendingDue(o);
-    var hideBack = !!state.fromIncoming;
     var body = dueHero(o) + asapPresets(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
-    return detailShell(hideBack ? "" : "Pickup", "", orderBands(o), body, incomingActions(o), hideBack);
+    return detailShell("Pickup", "", orderBands(o), body, incomingActions(o));
   }
   function timeAdjIcon(plus) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
@@ -997,22 +989,6 @@
   function canEditOrder(o) {
     return !!(o && o.status === "new" && o.payment_status !== "paid");
   }
-  function oldestNewOrder() {
-    var nw = newOrders();
-    return nw.length ? nw[0] : null;
-  }
-  function showTakeover(on) {
-    var el = $("order-takeover");
-    if (!el) return;
-    if (!on) stopRing();
-    if (on) closeNav();
-    el.hidden = !on;
-    document.body.classList.toggle("has-takeover", !!on);
-    if (on) {
-      unlockAudio(false);
-      updateRinging();
-    }
-  }
   function startEdit(o) {
     state.editing = {
       items: (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; }).map(function (it) {
@@ -1081,7 +1057,7 @@
   var paintedDetailKey = null;
   function detailPaintKey(d) {
     return [
-      state.detail, !!state.changingTime, !!state.editing, !!state.timeSet, !!state.fromIncoming,
+      state.detail, !!state.changingTime, !!state.editing, !!state.timeSet,
       state.pendingDue, d && d.status, d && d.updated_at, d && d.ready_at, d && d.accepted_at,
       d && d.payment_status, d && d.notes
     ].join("|");
@@ -1223,7 +1199,6 @@
       var ed = findOrder(state.detail);
       if (!ed || !canEditOrder(ed)) state.editing = null;
       else {
-        showTakeover(false);
         state.tab = "current";
         showPanes();
         if (listEl) listEl.hidden = true;
@@ -1241,7 +1216,6 @@
       var ch = findOrder(state.detail);
       if (!ch || ch.status !== "new") state.changingTime = false;
       else {
-        showTakeover(false);
         state.tab = "current";
         showPanes();
         if (listEl) listEl.hidden = true;
@@ -1258,20 +1232,6 @@
     }
 
     pruneAckOrders();
-    var reviewingNew = !!(state.detail && findOrder(state.detail) && findOrder(state.detail).status === "new");
-    var oldest = oldestAlertOrder();
-    // A new unacked order takes over until it is opened. After that, stay on
-    // the order (no way back to the alert). Oldest unacked first.
-    if (oldest && !reviewingNew) {
-      state.editing = null;
-      showTakeover(true);
-      renderPages();
-      setConn();
-      updateRinging();
-      pushAppView();
-      return;
-    }
-    showTakeover(false);
 
     if (state.detail && d) {
       state.tab = state.detailFrom === "history" ? "history" : "current";
@@ -1824,33 +1784,6 @@
     if (act === "back") {
       return goBackInApp(true);
     }
-    if (act === "view-incoming") {
-      if (takeoverUnlockOnly) {
-        takeoverUnlockOnly = false;
-        unlockAudio(true);
-        return;
-      }
-      var incoming = oldestAlertOrder() || oldestNewOrder();
-      if (incoming) {
-        stopRing();
-        showTakeover(false);
-        ackIncoming(incoming);
-        state.tab = "current";
-        state.detail = incoming.id;
-        state.detailFrom = null;
-        state.editing = null;
-        state.changingTime = false;
-        state.fromIncoming = true;
-        if (state.pendingDueId !== incoming.id) {
-          state.pendingDue = null;
-          state.pendingDueId = null;
-          state.timeSet = false;
-          state.pendingDueSaved = null;
-        }
-        ensurePendingDue(incoming);
-      }
-      return render();
-    }
     if (act === "change-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
       state.pendingDueSaved = (state.timeSet && state.pendingDueId === o.id) ? state.pendingDue : null;
@@ -1897,7 +1830,6 @@
     if (act === "expand") {
       state.detailFrom = state.tab === "history" ? "history" : null;
       state.detail = id;
-      state.fromIncoming = false;
       state.changingTime = false;
       if (state.pendingDueId !== id) {
         state.pendingDue = null;
@@ -1981,7 +1913,6 @@
     state.started = false;
     state.editing = null;
     closeNav();
-    showTakeover(false);
     clearInterval(pollTimer); clearInterval(clockTimer); updateRinging();
     if (subscribeRetry) { clearTimeout(subscribeRetry); subscribeRetry = null; }
     if (state.channel) { sb.removeChannel(state.channel); state.channel = null; state.live = false; }
