@@ -272,13 +272,16 @@
     paintChrome();
   }
   function chromeTitle() {
+    return PAGE_TITLE[state.tab] || "Orders";
+  }
+  function subTitle() {
     if (state.changingTime) return "Change time";
     if (state.editing) return "Edit order";
     if (state.detail) {
       var d = findOrder(state.detail) || findBooking(state.detail);
       if (d) return d.customer_name || d.name || "Order";
     }
-    return PAGE_TITLE[state.tab] || "Orders";
+    return "";
   }
   function needsBack() {
     if (state.changingTime || state.editing) return true;
@@ -290,15 +293,23 @@
     if (title) title.textContent = chromeTitle();
     var home = $("home-btn");
     if (home) home.hidden = false;
+    var sub = subTitle();
+    var bar = $("subbar");
+    var subEl = $("sub-title");
+    if (subEl) subEl.textContent = sub;
     var back = $("page-back");
+    var on = needsBack();
     if (back) {
-      var on = needsBack();
-      back.hidden = false;
+      back.hidden = !on;
       back.classList.toggle("is-off", !on);
       back.setAttribute("aria-hidden", on ? "false" : "true");
       back.tabIndex = on ? 0 : -1;
       if (on) back.removeAttribute("disabled");
       else back.setAttribute("disabled", "disabled");
+    }
+    if (bar) {
+      bar.hidden = !sub;
+      bar.classList.toggle("has-back", !!(sub && on));
     }
     paintNav();
   }

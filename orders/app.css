@@ -121,17 +121,38 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .top-logo-btn:hover { background: transparent; color: inherit; }
 .top-logo-btn:active { background: #f3f3f3; color: inherit; }
 .top-logo { width: 28px; height: 28px; min-width: 28px; min-height: 28px; display: block; flex: none; object-fit: contain; }
-.page-back {
-  flex: none; flex-shrink: 0; width: 56px; min-width: 56px; height: 56px; border: 0; background: transparent; color: var(--ink);
+.page-back, .sub-back {
+  flex: none; flex-shrink: 0; width: 48px; min-width: 48px; height: 48px; border: 0; background: transparent; color: var(--ink);
   display: flex; align-items: center; justify-content: center; padding: 0;
 }
-.page-back.is-off {
-  visibility: hidden;
-  pointer-events: none;
+.page-back[hidden], .sub-back[hidden] { display: none !important; }
+.page-back:hover, .sub-back:hover { background: transparent; color: var(--ink); }
+.page-back:active, .sub-back:active { background: #f3f3f3; color: var(--ink); }
+.page-back .back-btn, .sub-back .back-btn { width: 40px; height: 40px; display: block; }
+.subbar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+  min-height: 48px;
+  background: var(--bg);
+  padding: 0 20px;
 }
-.page-back:hover { background: transparent; color: var(--ink); }
-.page-back:active { background: #f3f3f3; color: var(--ink); }
-.page-back .back-btn { width: 48px; height: 48px; }
+.subbar[hidden] { display: none !important; }
+.subbar.has-back { padding-left: 8px; }
+.sub-title {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 10px 0;
+}
 .conn { font-size: 16px; color: var(--ink); min-width: 0; flex: none; margin-left: auto; }
 .conn.ok::before {
   content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
@@ -496,8 +517,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .modal-box { width: min(440px, 94vw); }
   #pane-menu .wrap,
   #pane-history .wrap,
-  #pane-settings .wrap,
-  #order-detail { max-width: 720px; margin-left: auto; margin-right: auto; }
+  #pane-settings .wrap { max-width: 720px; margin-left: auto; margin-right: auto; }
+  #order-detail { max-width: none; margin: 0; width: 100%; }
 }
 
 @media (max-width: 400px) {
@@ -1236,7 +1257,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     background: #2b2b2b;
     color: #9a9a9a;
   }
-  .menu-btn:active, .top-logo-btn:active, .page-back:active, button.settings-head:active, button.detail-head:active {
+  .menu-btn:active, .top-logo-btn:active, .page-back:active, .sub-back:active, button.settings-head:active, button.detail-head:active {
     background: #1a1a1a;
     color: #eaeaea;
   }
