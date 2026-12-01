@@ -202,6 +202,8 @@ button.settings-head:active, button.detail-head:active {
 }
 #orders-list .glance-name { min-width: 0; overflow-wrap: anywhere; }
 #orders-list .glance-due { flex: none; white-space: nowrap; }
+#orders-list .glance-remain { font-size: 14px; font-weight: 400; color: var(--mute); }
+#orders-list .glance-remain.is-late { color: var(--danger); }
 #orders-list .glance-meta,
 #orders-list .glance-items {
   margin-top: 8px; font-size: 16px; line-height: 1.4; font-weight: 400; color: var(--mute);

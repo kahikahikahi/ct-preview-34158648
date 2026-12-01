@@ -751,6 +751,23 @@
     var when = orderDueAt(o);
     return when ? glanceWhen(when) : "ASAP";
   }
+  function glanceRemain(o) {
+    if (isAsapDue(o)) return null;
+    var when = orderDueAt(o);
+    if (!when) return null;
+    var mins = Math.round((when.getTime() - Date.now()) / 60000);
+    if (mins > 0) return { text: "(+" + mins + " min)", late: false };
+    if (mins < 0) return { text: "(" + (-mins) + " min late)", late: true };
+    return { text: "(due now)", late: false };
+  }
+  function glanceDueHtml(o) {
+    var remain = glanceRemain(o);
+    var html = '<span class="glance-due">' + esc(glanceDue(o));
+    if (remain) {
+      html += ' <span class="glance-remain' + (remain.late ? " is-late" : "") + '">' + esc(remain.text) + "</span>";
+    }
+    return html + "</span>";
+  }
   function itemsSummary(o) {
     var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
     return items.map(function (it) { return (Number(it.qty) || 1) + " × " + it.name; }).join(", ");
@@ -769,7 +786,7 @@
     var html = '<article class="card glance' + (isNew ? " is-new" : " is-live") + '">' +
       '<button type="button" class="glance-btn" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
       '<div class="glance-title"><span class="glance-name">' + esc(o.customer_name) + '</span>' +
-      '<span class="glance-due">' + esc(glanceDue(o)) + "</span></div>" +
+      glanceDueHtml(o) + "</div>" +
       '<div class="glance-meta">' + esc(fulfillShort(o)) + "</div>" +
       (items ? '<div class="glance-items">' + esc(items) + "</div>" : "") +
       '<div class="glance-foot"><span class="glance-total">' + esc(money(o.total_cents)) + "</span>" +
@@ -1007,7 +1024,12 @@
   }
 
   function fill(id, html, emptyText) {
-    $(id).innerHTML = html || (emptyText ? '<div class="empty">' + emptyText + "</div>" : "");
+    var el = $(id);
+    if (!el) return;
+    var pane = el.closest ? el.closest(".pane") : null;
+    var top = pane ? pane.scrollTop : 0;
+    el.innerHTML = html || (emptyText ? '<div class="empty">' + emptyText + "</div>" : "");
+    if (pane) pane.scrollTop = top;
   }
 
 
