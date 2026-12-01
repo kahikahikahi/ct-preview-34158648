@@ -273,6 +273,10 @@
     });
     var title = $("page-title");
     if (title) title.textContent = PAGE_TITLE[state.tab] || "Orders";
+    var sub = state.tab !== "current";
+    var home = $("home-btn"), back = $("page-back");
+    if (home) home.hidden = sub;
+    if (back) back.hidden = !sub;
     paintNav();
   }
 
@@ -805,20 +809,20 @@
       return '<li><span class="ue-qty">' + (Number(it.qty) || 1) + "</span> " + esc(it.name) + "</li>";
     }).join("") + "</ul>";
   }
+  function cardDueBlock(o) {
+    return '<div class="ue-card-due">' + glanceDueHtml(o) + "</div>";
+  }
   function cardActions(o) {
-    if (!o || isUnpaidOnline(o)) return "";
+    if (!o) return "";
+    var due = cardDueBlock(o);
+    if (isUnpaidOnline(o)) return '<div class="ue-card-actions">' + due + "</div>";
     if (o.status === "new") {
-      var html = '<div class="ue-card-actions">';
-      html += asapPresets(o);
-      html += '<button type="button" class="ue-btn ue-btn-ghost" data-act="change-time" data-id="' + o.id + '">Change time</button>';
-      var showAccept = !isAsapOrder(o) || state.timeSet;
-      if (showAccept || isAsapOrder(o)) {
-        html += '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '">Accept</button>';
-      }
-      return html + "</div>";
+      return '<div class="ue-card-actions">' + due +
+        '<button type="button" class="ue-btn ue-btn-ghost" data-act="change-time" data-id="' + o.id + '">Change time</button>' +
+        '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '">Accept</button></div>';
     }
     if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") {
-      return '<div class="ue-card-actions">' +
+      return '<div class="ue-card-actions">' + due +
         '<button type="button" class="ue-btn ue-btn-ready" data-act="collect" data-id="' + o.id + '">Picked up</button></div>';
     }
     return "";
@@ -830,8 +834,7 @@
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
       '<div class="ue-card-top"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
       '<span class="ue-type">' + esc(fulfillShort(o)) + "</span></div>" +
-      '<div class="ue-card-head"><span class="ue-name">' + esc(o.customer_name) + "</span>" +
-      glanceDueHtml(o) + "</div>" +
+      '<div class="ue-card-head"><span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
       '<div class="ue-meta"><span>' + esc(itemCountLabel(o)) + "</span>" +
       '<span class="ue-pay">' + esc(glancePay(o)) + "</span>" +
       (unpaid ? '<span class="glance-unpaid">Not paid</span>' : "") +
@@ -985,7 +988,7 @@
   }
   function incomingOrderDetail(o) {
     ensurePendingDue(o);
-    var body = dueHero(o) + asapPresets(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
+    var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
     return detailShell(o.customer_name, "Pickup", orderBands(o), body, incomingActions(o));
@@ -1003,6 +1006,7 @@
     var body = '<div class="due-hero"><div class="due-hero-label">Due</div>' +
       (orig ? '<div class="due-hero-current">Currently ' + esc(fmtTime(orig)) + "</div>" : "") +
       "</div>" +
+      asapPresets(o) +
       '<div class="time-adj" role="group" aria-label="Change due time">' +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
           (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
@@ -1275,22 +1279,19 @@
     if (state.editing) {
       return saveEdit().then(function () { paintedDetailKey = null; render(); rememberView(); }).catch(function (e) { toast(errMsg(e), true); });
     }
-    clearIncomingState();
-    state.detail = null;
-    if (state.detailFrom === "history" || state.detailFrom === "due") {
-      state.detailFrom = null;
-      state.tab = "history";
+    if (state.detail) {
+      clearIncomingState();
+      state.detail = null;
+      if (state.detailFrom === "history" || state.detailFrom === "due") {
+        state.detailFrom = null;
+        state.tab = "history";
+      }
+      paintedDetailKey = null;
+      render();
+      rememberView();
+      return;
     }
-    paintedDetailKey = null;
-    render();
-    rememberView();
-  }
-  window.addEventListener("popstate", function (e) {
-    if (!state.started || histLock) return;
-    histLock = true;
-    if (state.changingTime || state.editing || state.detail) {
-      goBackInApp(false);
-    } else if (state.tab !== "current") {
+    if (state.tab !== "current") {
       state.tab = "current";
       state.detail = null;
       state.detailFrom = null;
@@ -1299,7 +1300,13 @@
       closeNav();
       showPanes();
       render();
+      rememberView();
     }
+  }
+  window.addEventListener("popstate", function (e) {
+    if (!state.started || histLock) return;
+    histLock = true;
+    goBackInApp(false);
     rememberView();
     histLock = false;
   });
@@ -1448,45 +1455,6 @@
     }
     var vol = $("volume-input");
     if (vol && String(vol.value) !== String(state.volume)) vol.value = String(state.volume);
-    renderHours();
-  }
-
-  function renderHours() {
-    var days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    var box = $("hours-list");
-    if (!box) return;
-    var ae = document.activeElement;
-    if (ae && box.contains(ae) && ae.getAttribute && ae.getAttribute("data-hours")) {
-      updateHoursChrome();
-      return;
-    }
-    box.innerHTML = days.map(function (day) {
-      var wins = hoursOf(day);
-      var inputs = (wins.length ? wins : [[11 * 60, 21 * 60]]).map(function (w, i) {
-        return '<span class="hours-times" data-day="' + day + '" data-win="' + i + '">' +
-          '<input type="time" data-hours="open" data-day="' + day + '" data-win="' + i + '" value="' + esc(minToClock(w[0])) + '" aria-label="' + day + ' open' + (i ? " " + (i + 1) : "") + '">' +
-          '<span class="hours-sep">–</span>' +
-          '<input type="time" data-hours="close" data-day="' + day + '" data-win="' + i + '" value="' + esc(minToClock(w[1])) + '" aria-label="' + day + ' close' + (i ? " " + (i + 1) : "") + '">' +
-          "</span>";
-      }).join("");
-      return '<div class="hours-day"><span class="hours-name">' + day + "</span>" + inputs + "</div>";
-    }).join("");
-    updateHoursChrome();
-  }
-  function updateHoursChrome() {
-    var today = todayNZ();
-    var st = $("hours-status");
-    var closedToday = state.closedOn === today;
-    var early = state.closeEarlyOn === today && state.closeEarlyMin != null;
-    if (st) {
-      if (closedToday) st.textContent = "Closed for today. Tomorrow uses the usual hours.";
-      else if (early) st.textContent = "Closing early today at " + fmtMins(state.closeEarlyMin) + ".";
-      else st.textContent = "These hours set the pickup times customers can choose.";
-    }
-    var ct = $("close-today-btn"), ce = $("close-early-btn"), re = $("reopen-today-btn");
-    if (ct) ct.hidden = closedToday;
-    if (ce) ce.hidden = closedToday;
-    if (re) re.hidden = !(closedToday || early);
   }
 
   function renderMenu() {
@@ -1642,50 +1610,6 @@
   function pauseThirty() {
     var until = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     patchSettings({ accepting_orders: true, pause_until: until }, "Paused for 30 minutes")
-      .catch(function (e) { toast(errMsg(e), true); });
-  }
-  function collectHoursFromForm() {
-    var days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    var hours = {};
-    for (var i = 0; i < days.length; i++) {
-      var day = days[i], wins = [], ok = true;
-      document.querySelectorAll('.hours-times[data-day="' + day + '"]').forEach(function (row) {
-        var open = clockToMin((row.querySelector('[data-hours="open"]') || {}).value);
-        var close = clockToMin((row.querySelector('[data-hours="close"]') || {}).value);
-        if (open == null || close == null || close <= open) { ok = false; return; }
-        wins.push([open, close]);
-      });
-      if (!ok || !wins.length) return null;
-      hours[day] = wins;
-    }
-    return hours;
-  }
-  function saveHoursFromForm() {
-    var hours = collectHoursFromForm();
-    if (!hours) { toast("Each day's close time needs to be after it opens.", true); return; }
-    patchSettings({ hours: hours }, "Opening hours saved")
-      .catch(function (e) { toast(errMsg(e), true); });
-  }
-  function closeForToday() {
-    patchSettings({ closed_on: todayNZ(), close_early_on: null, close_early_min: null }, "Closed for today")
-      .catch(function (e) { toast(errMsg(e), true); });
-  }
-  function closeEarlyPrompt() {
-    var now = (function () {
-      var p = {};
-      new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, hour: "numeric", minute: "2-digit", hourCycle: "h23" })
-        .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
-      return Number(p.hour) * 60 + Number(p.minute);
-    })();
-    var suggested = Math.min(21 * 60, Math.ceil((now + 15) / 15) * 15);
-    openModal('<div class="modal-body"><h3>Close early</h3><p class="sub">Stop taking pickup times after this time today.</p>' +
-      '<label class="edit-note-label">Close at<input id="close-early-time" type="time" value="' + esc(minToClock(suggested)) + '"></label></div>' +
-      '<div class="modal-actions"><button type="button" class="btn" data-cf="no">Cancel</button>' +
-      '<button type="button" class="btn btn-go" data-act="close-early-save">Close early</button></div>');
-    $("modal-box").classList.add("is-form");
-  }
-  function reopenToday() {
-    patchSettings({ closed_on: null, close_early_on: null, close_early_min: null }, "Open as usual today")
       .catch(function (e) { toast(errMsg(e), true); });
   }
   function logOut() {
@@ -1907,6 +1831,7 @@
     }
     if (t.id === "nav-btn") { toggleNav(); return; }
     if (t.id === "home-btn") return setTab("current");
+    if (t.id === "page-back") return goBackInApp(true);
     if (t.dataset && t.dataset.filter) {
       state.orderFilter = t.dataset.filter;
       return render();
@@ -1920,25 +1845,12 @@
     if (t.id === "test-print-btn" || t.dataset.act === "test-print") return testPrint();
     if (t.id === "test-sound-btn") return testSound();
     if (t.id === "pause-30-btn") return pauseThirty();
-    if (t.id === "close-today-btn") {
-      return confirmBox("Close for today?", "Customers won't be able to pick a time today. Tomorrow stays as usual.",
-        "Close for today", closeForToday);
-    }
-    if (t.id === "close-early-btn") return closeEarlyPrompt();
-    if (t.id === "reopen-today-btn") return reopenToday();
     if (t.id === "stop-btn") {
       if (!state.accepting) return setAccepting(true);
       return confirmBox("Stop receiving orders?", "The website won't take new orders until you start again.",
         "Stop orders", function () { setAccepting(false); });
     }
     var act = t.dataset.act, id = t.dataset.id, o, b;
-    if (act === "close-early-save") {
-      var earlyMins = clockToMin(($("close-early-time") || {}).value);
-      closeModal();
-      if (earlyMins == null) { toast("Please choose a time.", true); return; }
-      return patchSettings({ closed_on: null, close_early_on: todayNZ(), close_early_min: earlyMins }, "Closing early today at " + fmtMins(earlyMins))
-        .catch(function (e) { toast(errMsg(e), true); });
-    }
     if (act === "back") {
       return goBackInApp(true);
     }
@@ -2242,7 +2154,6 @@
   document.addEventListener("change", function (e) {
     if (!e.target) return;
     if (e.target.id === "volume-input") return setAlertVolume(e.target.value);
-    if (e.target.getAttribute && e.target.getAttribute("data-hours")) saveHoursFromForm();
   });
   requestPersistentStorage();
   sb.auth.getSession().then(function (r) {
