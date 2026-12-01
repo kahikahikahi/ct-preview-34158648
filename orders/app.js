@@ -143,15 +143,13 @@
   }
   function fmtStamp(d) {
     if (!d) return "";
-    var dt = d instanceof Date ? d : new Date(d), p = {};
-    new Intl.DateTimeFormat("en-NZ", {
-      timeZone: TZ, weekday: "short", day: "numeric", month: "short",
-      hour: "2-digit", minute: "2-digit", hour12: true
-    }).formatToParts(dt).forEach(function (x) { p[x.type] = x.value; });
-    var hour = p.hour || "";
-    if (hour.length === 1) hour = "0" + hour;
-    var ap = String(p.dayPeriod || "pm").replace(/[\s.]/g, "").toUpperCase();
-    return p.weekday + " " + p.day + " " + p.month + " - " + hour + ":" + p.minute + ap;
+    var dt = d instanceof Date ? d : new Date(d);
+    var time = fmtTime(dt);
+    var p = {};
+    new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" })
+      .formatToParts(dt).forEach(function (x) { p[x.type] = x.value; });
+    var wk = weekdayShort(dt) || (p.weekday || "");
+    return wk + " " + (p.day || "") + " " + (p.month || "") + ", " + time;
   }
   function telHref(p) {
     var e164 = typeof ctParsePhone === "function" ? ctParsePhone(p) : null;
@@ -271,13 +269,49 @@
       var el = $("pane-" + p);
       if (el) el.hidden = p !== state.tab;
     });
+    paintChrome();
+  }
+  function chromeTitle() {
+    if (state.changingTime) return "Change time";
+    if (state.editing) return "Edit order";
+    if (state.detail) {
+      var d = findOrder(state.detail) || findBooking(state.detail);
+      if (d) return d.customer_name || d.name || "Order";
+    }
+    return PAGE_TITLE[state.tab] || "Orders";
+  }
+  function needsBack() {
+    if (state.changingTime || state.editing) return true;
+    if (state.detail && (state.detailFrom === "history" || state.detailFrom === "due")) return true;
+    return false;
+  }
+  function paintChrome() {
     var title = $("page-title");
-    if (title) title.textContent = PAGE_TITLE[state.tab] || "Orders";
-    var sub = state.tab !== "current";
-    var home = $("home-btn"), back = $("page-back");
-    if (home) home.hidden = sub;
-    if (back) back.hidden = !sub;
+    if (title) title.textContent = chromeTitle();
+    var home = $("home-btn");
+    if (home) home.hidden = false;
+    var back = $("page-back");
+    if (back) {
+      var on = needsBack();
+      back.hidden = false;
+      back.classList.toggle("is-off", !on);
+      back.setAttribute("aria-hidden", on ? "false" : "true");
+      back.tabIndex = on ? 0 : -1;
+      if (on) back.removeAttribute("disabled");
+      else back.setAttribute("disabled", "disabled");
+    }
     paintNav();
+  }
+  function goHome() {
+    closeNav();
+    state.tab = "current";
+    state.detail = null;
+    state.detailFrom = null;
+    state.editing = null;
+    clearIncomingState();
+    paintedDetailKey = null;
+    showPanes();
+    render();
   }
 
 
@@ -557,7 +591,7 @@
       return o.payment_status === "paid" ? '<span class="pay-paid">Paid online</span>'
         : "Pay online" + (o.payment_status === "failed" ? " (payment failed)" : o.payment_status === "unpaid" ? "" : ", not paid");
     }
-    return o.payment_status === "paid" ? '<span class="pay-paid">Paid at counter</span>' : "Pay at counter";
+    return o.payment_status === "paid" ? '<span class="pay-paid">Paid at the counter</span>' : "Pay at the counter";
   }
 
   var CHEVRON = '<svg class="chev" viewBox="0 0 24 24" width="52" height="52" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -587,7 +621,7 @@
     return bands;
   }
   function orderStatus(o) {
-    if (o.status === "new") return { text: "Not accepted", kind: "new" };
+    if (o.status === "new") return { text: "New", kind: "new" };
     if (o.status === "ready") return { text: "Ready", kind: "ok" };
     if (o.status === "accepted" || o.status === "preparing") return { text: "Accepted", kind: "ok" };
     if (o.status === "collected") return { text: "Picked up", kind: "ok" };
@@ -690,23 +724,12 @@
     var list = Array.isArray(st) ? st : [st];
     return list.map(statusBand).join("");
   }
-  function detailShell(title, pill, st, body, actions, hideBack) {
-    var head = "";
-    if (!hideBack || title || pill) {
-      var titles = (title ? '<span class="detail-title">' + esc(title) + "</span>" : "") +
-        (pill ? '<span class="pill">' + esc(pill) + "</span>" : "");
-      if (hideBack) {
-        head = '<div class="detail-head"><div class="detail-titles no-back">' + titles + "</div></div>";
-      } else {
-        head = '<button type="button" class="detail-head" data-act="back" aria-label="Back">' +
-          '<span class="back-btn" aria-hidden="true">' + BACK_ICON + "</span>" +
-          '<span class="detail-titles">' + titles + "</span></button>";
-      }
-    }
-    return '<div class="detail-screen">' + head +
-      statusBands(st) +
+  function detailShell(title, pill, st, body, actions) {
+    var bands = statusBands(st);
+    return '<div class="detail-screen">' +
+      (bands ? '<div class="detail-head"><div class="detail-titles no-back">' + bands + "</div></div>" : "") +
       '<div class="detail-body">' + body + "</div>" +
-      (actions ? '<div class="actions detail-actions">' + actions + "</div>" : "") +
+      (actions ? '<div class="detail-actions">' + actions + "</div>" : "") +
       "</div>";
   }
   function noteHtml(label, text) {
@@ -725,9 +748,9 @@
     var d = kind === "booking" ? "bk-decline" : "decline";
     var a = kind === "booking" ? "bk-accept" : "accept";
     var o = kind === "order" ? findOrder(id) : null;
-    var html = '<div class="row-acts">' +
-      '<button type="button" class="decide-btn decide-no" data-act="' + d + '" data-id="' + id + '" aria-label="Decline">Decline</button>';
-    if (!isUnpaidOnline(o)) html += '<button type="button" class="decide-btn decide-yes" data-act="' + a + '" data-id="' + id + '" aria-label="Accept">Accept</button>';
+    var html = '<div class="ue-card-actions detail-btns">' +
+      '<button type="button" class="ue-btn ue-btn-ghost" data-act="' + d + '" data-id="' + id + '" aria-label="Decline">Decline</button>';
+    if (!isUnpaidOnline(o)) html += '<button type="button" class="ue-btn ue-btn-accept" data-act="' + a + '" data-id="' + id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
   }
 
@@ -783,15 +806,18 @@
   function glancePay(o) {
     if (o.payment_status === "paid") return "Paid";
     if (o.payment_method === "online") return o.payment_status === "paid" ? "Paid" : "Pay online";
-    return "Pay at counter";
+    return "Pay at the counter";
   }
   function cardKind(o) {
     if (!o) return "new";
     if (o.status === "new") return "new";
     if (o.status === "ready") return "ready";
+    if (o.status === "collected" || o.status === "cancelled") return "done";
     return "prep";
   }
   function cardStatusLabel(o) {
+    if (o.status === "collected") return "Picked up";
+    if (o.status === "cancelled") return "Cancelled";
     var k = cardKind(o);
     if (k === "new") return "New";
     if (k === "ready") return "Ready";
@@ -849,28 +875,26 @@
     var isNew = b.status === "pending";
     var when = glanceWhen(bookingDateTime(b));
     var ppl = (b.party_size || 0) + (b.party_size === 1 ? " person" : " people");
-    var actions = "";
+    var st = bookingStatus(b);
+    var actions = '<div class="ue-card-actions"><div class="ue-card-due"><span class="glance-due">' + esc(when) + "</span></div>";
     if (isNew) {
-      actions = '<div class="ue-card-actions">' +
+      actions +=
         '<button type="button" class="ue-btn ue-btn-ghost" data-act="bk-decline" data-id="' + b.id + '">Decline</button>' +
-        '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button></div>';
+        '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button>';
     }
+    actions += "</div>";
     return '<article class="ue-card ' + (isNew ? "is-new" : "is-book") + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
-      '<div class="ue-card-top"><span class="ue-status">' + (isNew ? "New" : "Booking") + "</span>" +
+      '<div class="ue-card-top"><span class="ue-status">' + esc(st.text) + "</span>" +
       '<span class="ue-type">Booking</span></div>' +
-      '<div class="ue-card-head"><span class="ue-name">' + esc(b.name) + '</span>' +
-      '<span class="glance-due">' + esc(when) + "</span></div>" +
+      '<div class="ue-card-head"><span class="ue-name">' + esc(b.name) + "</span></div>" +
       '<div class="ue-meta"><span>' + esc(ppl) + "</span></div></button>" +
       actions +
       "</article>";
   }
 
   function dueCard(o) {
-    var when = orderDueAt(o) || o.updated_at || o.created_at;
-    return '<article class="card">' +
-      summary(o.id, BAG_ICON, isAsapDue(o) ? "ASAP" : (dayShort(when) || orderDay(o)), o.customer_name, orderStatus(o), esc(money(o.total_cents)), orderDue(o), "", payShort(o)) +
-      "</article>";
+    return glanceOrderCard(o);
   }
 
   function isAsapOrder(o) {
@@ -938,8 +962,7 @@
       "</div>";
   }
   function slimCustomer(o) {
-    var html = '<div class="incoming-cust"><div class="incoming-name">' + esc(o.customer_name) + "</div>" +
-      '<div class="incoming-type">Pickup</div>';
+    var html = '<div class="incoming-cust"><div class="incoming-type">' + esc(fulfillShort(o)) + "</div>";
     if (o.phone) {
       html += '<a class="incoming-phone" href="' + esc(telHref(o.phone)) + '">' + esc(displayPhone(o.phone)) + "</a>";
     }
@@ -971,10 +994,10 @@
     state.pendingDueId = o.id;
   }
   function incomingActions(o) {
-    var html = '<div class="row-acts incoming-acts">' +
-      '<button type="button" class="decide-btn decide-edit" data-act="change-time" data-id="' + o.id + '">Change time</button>';
+    var html = '<div class="ue-card-actions detail-btns incoming-acts">' +
+      '<button type="button" class="ue-btn ue-btn-ghost" data-act="change-time" data-id="' + o.id + '">Change time</button>';
     var showAccept = !isUnpaidOnline(o) && (!isAsapOrder(o) || state.timeSet);
-    if (showAccept) html += '<button type="button" class="decide-btn decide-yes" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
+    if (showAccept) html += '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
   }
   function asapPresets(o) {
@@ -1014,10 +1037,10 @@
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
       "</div>" +
       (isUnpaidOnline(o) ? "" : '<div class="time-adj-accept">' +
-        '<button type="button" class="decide-btn decide-yes" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button></div>');
-    var actions = '<div class="row-acts">' +
-      '<button type="button" class="decide-btn decide-no decide-decline-quiet" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
-    return detailShell("Change time", "", orderBands(o), body, actions, false);
+        '<button type="button" class="ue-btn ue-btn-accept" data-act="accept-time" data-id="' + o.id + '" aria-label="Accept time">Accept time</button></div>');
+    var actions = '<div class="ue-card-actions detail-btns">' +
+      '<button type="button" class="ue-btn ue-btn-ghost" data-act="decline" data-id="' + o.id + '">Decline order</button></div>';
+    return detailShell("Change time", "", orderBands(o), body, actions);
   }
   function setAcceptBusy(btn, on) {
     if (!btn) return;
@@ -1059,30 +1082,28 @@
     body += itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
-    var actions = "";
+    var actions = '<div class="ue-card-actions detail-btns">';
     if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") {
-      actions = '<div class="row-acts">' +
-        '<button type="button" class="decide-btn decide-yes" data-act="collect" data-id="' + o.id + '">Picked up</button></div>';
+      actions += '<button type="button" class="ue-btn ue-btn-ready" data-act="collect" data-id="' + o.id + '">Picked up</button>';
     }
-    actions += '<div class="row-acts">' +
-      '<button type="button" class="decide-btn decide-print" data-act="reprint" data-id="' + o.id + '">Reprint docket</button></div>';
+    actions += '<button type="button" class="ue-btn ue-btn-ghost" data-act="reprint" data-id="' + o.id + '">Reprint docket</button></div>';
     return detailShell(o.customer_name, "Pickup", orderBands(o), body, actions);
   }
 
   function bookingDetail(b) {
     var st = bookingStatus(b);
-    var ppl = b.party_size + (b.party_size === 1 ? " person" : " persons");
+    var ppl = (b.party_size || 0) + (b.party_size === 1 ? " person" : " people");
     var body = kv("Placed on", esc(fmtStamp(b.created_at)));
     if (b.status === "accepted" && b.decided_at) body += kv("Accepted on", esc(fmtStamp(b.decided_at)));
-    body += kv("Fulfillment", esc(fmtStamp(bookingDateTime(b))), "fulfill") +
+    body += kv("When", esc(fmtStamp(bookingDateTime(b))), "fulfill") +
       '<div class="rule"></div>' + customerBlock(b.name, b.phone, b.email) +
-      '<div class="rule"></div>' + kv("Guests", esc(String(b.party_size))) +
+      '<div class="rule"></div>' + kv("Guests", esc(ppl)) +
       noteHtml("Note", b.notes);
     var actions = "";
     if (b.status === "pending") {
       actions = acceptDecline("booking", b.id);
     }
-    return detailShell(ppl, "Reservation", st, body, actions);
+    return detailShell(b.name, "Booking", st, body, actions);
   }
 
   function fill(id, html, emptyText) {
@@ -1416,8 +1437,6 @@
   }
 
   function renderPages() {
-    var title = $("page-title");
-    if (title && !state.detail) title.textContent = PAGE_TITLE[state.tab] || "Orders";
     var more = $("due-more");
     if (more) more.hidden = !(state.tab === "history" && state.dueHasMore);
     if (state.tab === "history") {
@@ -1425,7 +1444,7 @@
     }
     if (state.tab === "menu") renderMenu();
     if (state.tab === "settings") renderSettings();
-    paintNav();
+    paintChrome();
   }
   function renderSettings() {
     var accepting = isAccepting();
@@ -1632,7 +1651,7 @@
       if (o.payment_status === "unpaid") return "Pay online";
       return "Pay online, not paid";
     }
-    return o.payment_status === "paid" ? "Paid at counter" : "Pay at counter";
+    return o.payment_status === "paid" ? "Paid at the counter" : "Pay at the counter";
   }
   function pickupDocketLine(o) {
     if (isAsapDue(o)) return "PICKUP  ASAP";
@@ -1830,8 +1849,8 @@
       return;
     }
     if (t.id === "nav-btn") { toggleNav(); return; }
-    if (t.id === "home-btn") return setTab("current");
-    if (t.id === "page-back") return goBackInApp(true);
+    if (t.id === "home-btn") return goHome();
+    if (t.id === "page-back") { if (!needsBack()) return; return goBackInApp(true); }
     if (t.dataset && t.dataset.filter) {
       state.orderFilter = t.dataset.filter;
       return render();
