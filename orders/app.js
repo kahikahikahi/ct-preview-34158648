@@ -842,40 +842,43 @@
   function cardItemLines(o) {
     var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
     if (!items.length) return "";
-    return '<ul class="ue-items">' + items.map(function (it) {
+    var shown = items.slice(0, 3);
+    var more = items.length - shown.length;
+    var html = '<ul class="ue-items">' + shown.map(function (it) {
       return '<li><span class="ue-qty">' + (Number(it.qty) || 1) + "</span> " + esc(it.name) + "</li>";
-    }).join("") + "</ul>";
+    }).join("");
+    if (more > 0) html += '<li class="ue-more">+' + more + " more</li>";
+    return html + "</ul>";
+  }
+  function cardMetaLine(o) {
+    var pay = (isUnpaidCounter(o) || isUnpaidOnline(o)) ? "Not paid" : glancePay(o);
+    return esc(fulfillShort(o)) + " · " + esc(itemCountLabel(o)) + " · " + esc(pay);
   }
   function cardDueBlock(o) {
     return '<div class="ue-card-due">' + glanceDueHtml(o) + "</div>";
   }
   function cardActions(o) {
     if (!o) return "";
-    var due = cardDueBlock(o);
-    if (isUnpaidOnline(o)) return '<div class="ue-card-actions">' + due + "</div>";
+    if (isUnpaidOnline(o)) return "";
     if (o.status === "new") {
-      return '<div class="ue-card-actions">' + due +
+      return '<div class="ue-card-actions">' +
         '<button type="button" class="ue-btn ue-btn-ghost" data-act="change-time" data-id="' + o.id + '">Change time</button>' +
         '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '">Accept</button></div>';
     }
     if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") {
-      return '<div class="ue-card-actions">' + due +
+      return '<div class="ue-card-actions">' +
         '<button type="button" class="ue-btn ue-btn-ready" data-act="collect" data-id="' + o.id + '">Picked up</button></div>';
     }
     return "";
   }
   function glanceOrderCard(o) {
     var kind = cardKind(o);
-    var unpaid = isUnpaidCounter(o);
     var html = '<article class="ue-card is-' + kind + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
-      '<div class="ue-card-top"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
-      '<span class="ue-type">' + esc(fulfillShort(o)) + "</span></div>" +
-      '<div class="ue-card-head"><span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
-      '<div class="ue-meta"><span>' + esc(itemCountLabel(o)) + "</span>" +
-      '<span class="ue-pay">' + esc(glancePay(o)) + "</span>" +
-      (unpaid ? '<span class="glance-unpaid">Not paid</span>' : "") +
-      "</div>" +
+      '<div class="ue-card-top"><div class="ue-card-id"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
+      '<span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
+      cardDueBlock(o) + "</div>" +
+      '<div class="ue-meta">' + cardMetaLine(o) + "</div>" +
       cardItemLines(o) +
       "</button>" +
       cardActions(o) +
@@ -887,19 +890,18 @@
     var when = glanceWhen(bookingDateTime(b));
     var ppl = (b.party_size || 0) + (b.party_size === 1 ? " person" : " people");
     var st = bookingStatus(b);
-    var actions = '<div class="ue-card-actions"><div class="ue-card-due"><span class="glance-due">' + esc(when) + "</span></div>";
+    var actions = "";
     if (isNew) {
-      actions +=
+      actions = '<div class="ue-card-actions">' +
         '<button type="button" class="ue-btn ue-btn-ghost" data-act="bk-decline" data-id="' + b.id + '">Decline</button>' +
-        '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button>';
+        '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button></div>';
     }
-    actions += "</div>";
     return '<article class="ue-card ' + (isNew ? "is-new" : "is-book") + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
-      '<div class="ue-card-top"><span class="ue-status">' + esc(st.text) + "</span>" +
-      '<span class="ue-type">Booking</span></div>' +
-      '<div class="ue-card-head"><span class="ue-name">' + esc(b.name) + "</span></div>" +
-      '<div class="ue-meta"><span>' + esc(ppl) + "</span></div></button>" +
+      '<div class="ue-card-top"><div class="ue-card-id"><span class="ue-status">' + esc(st.text) + "</span>" +
+      '<span class="ue-name">' + esc(b.name) + "</span></div>" +
+      '<div class="ue-card-due"><span class="glance-due">' + esc(when) + "</span></div></div>" +
+      '<div class="ue-meta">Booking · ' + esc(ppl) + "</div></button>" +
       actions +
       "</article>";
   }
