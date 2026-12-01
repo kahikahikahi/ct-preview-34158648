@@ -190,7 +190,11 @@
   function testSound() {
     unlockAudio(true);
     if (!audio) { toast("Couldn't play the alert sound.", true); return; }
-    ringOrder();
+    // Same pitch and beep length as the new-order alert, but one trill instead of two.
+    if (audio.state === "suspended") audio.resume();
+    for (var i = 0; i < 8; i++) {
+      tone(i * 0.09, i % 2 ? 1318 : 1046, 0.085, 0.7, "square");
+    }
   }
   function isAccepting() {
     if (!state.accepting) return false;
