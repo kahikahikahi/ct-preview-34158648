@@ -67,7 +67,8 @@
     timeSet: false,
     pendingDue: null,
     pendingDueId: null,
-    pendingDueSaved: null
+    pendingDueSaved: null,
+    orderFilter: "all"
   };
   try {
     var vol0 = Number(localStorage.getItem(VOLUME_KEY));
@@ -780,29 +781,86 @@
     if (o.payment_method === "online") return o.payment_status === "paid" ? "Paid" : "Pay online";
     return "Pay at counter";
   }
-  function glanceOrderCard(o, isNew) {
+  function cardKind(o) {
+    if (!o) return "new";
+    if (o.status === "new") return "new";
+    if (o.status === "ready") return "ready";
+    return "prep";
+  }
+  function cardStatusLabel(o) {
+    var k = cardKind(o);
+    if (k === "new") return "New";
+    if (k === "ready") return "Ready";
+    return "Accepted";
+  }
+  function itemCountLabel(o) {
+    var items = o.order_items || [];
+    var n = items.reduce(function (s, it) { return s + (Number(it.qty) || 1); }, 0);
+    return n + (n === 1 ? " item" : " items");
+  }
+  function cardItemLines(o) {
+    var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
+    if (!items.length) return "";
+    return '<ul class="ue-items">' + items.map(function (it) {
+      return '<li><span class="ue-qty">' + (Number(it.qty) || 1) + "</span> " + esc(it.name) + "</li>";
+    }).join("") + "</ul>";
+  }
+  function cardActions(o) {
+    if (!o || isUnpaidOnline(o)) return "";
+    if (o.status === "new") {
+      var html = '<div class="ue-card-actions">';
+      html += asapPresets(o);
+      html += '<button type="button" class="ue-btn ue-btn-ghost" data-act="change-time" data-id="' + o.id + '">Change time</button>';
+      var showAccept = !isAsapOrder(o) || state.timeSet;
+      if (showAccept || isAsapOrder(o)) {
+        html += '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '">Accept</button>';
+      }
+      return html + "</div>";
+    }
+    if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") {
+      return '<div class="ue-card-actions">' +
+        '<button type="button" class="ue-btn ue-btn-ready" data-act="collect" data-id="' + o.id + '">Picked up</button></div>';
+    }
+    return "";
+  }
+  function glanceOrderCard(o) {
+    var kind = cardKind(o);
     var unpaid = isUnpaidCounter(o);
-    var items = itemsSummary(o);
-    var html = '<article class="card glance' + (isNew ? " is-new" : " is-live") + '">' +
-      '<button type="button" class="glance-btn" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
-      '<div class="glance-title"><span class="glance-name">' + esc(o.customer_name) + '</span>' +
+    var html = '<article class="ue-card is-' + kind + '">' +
+      '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
+      '<div class="ue-card-top"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
+      '<span class="ue-type">' + esc(fulfillShort(o)) + "</span></div>" +
+      '<div class="ue-card-head"><span class="ue-name">' + esc(o.customer_name) + "</span>" +
       glanceDueHtml(o) + "</div>" +
-      '<div class="glance-meta">' + esc(fulfillShort(o)) + "</div>" +
-      (items ? '<div class="glance-items">' + esc(items) + "</div>" : "") +
-      '<div class="glance-foot"><span class="glance-total">' + esc(money(o.total_cents)) + "</span>" +
-      '<span class="glance-pay">' + esc(glancePay(o)) + "</span>" +
+      '<div class="ue-meta"><span>' + esc(itemCountLabel(o)) + "</span>" +
+      '<span class="ue-pay">' + esc(glancePay(o)) + "</span>" +
       (unpaid ? '<span class="glance-unpaid">Not paid</span>' : "") +
-      "</div></button></article>";
+      "</div>" +
+      cardItemLines(o) +
+      "</button>" +
+      cardActions(o) +
+      "</article>";
     return html;
   }
-  function glanceBookingCard(b, isNew) {
+  function glanceBookingCard(b) {
+    var isNew = b.status === "pending";
     var when = glanceWhen(bookingDateTime(b));
     var ppl = (b.party_size || 0) + (b.party_size === 1 ? " person" : " people");
-    return '<article class="card glance' + (isNew ? " is-new" : " is-live") + '">' +
-      '<button type="button" class="glance-btn" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
-      '<div class="glance-title"><span class="glance-name">' + esc(b.name) + '</span>' +
+    var actions = "";
+    if (isNew) {
+      actions = '<div class="ue-card-actions">' +
+        '<button type="button" class="ue-btn ue-btn-ghost" data-act="bk-decline" data-id="' + b.id + '">Decline</button>' +
+        '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button></div>';
+    }
+    return '<article class="ue-card ' + (isNew ? "is-new" : "is-book") + '">' +
+      '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
+      '<div class="ue-card-top"><span class="ue-status">' + (isNew ? "New" : "Booking") + "</span>" +
+      '<span class="ue-type">Booking</span></div>' +
+      '<div class="ue-card-head"><span class="ue-name">' + esc(b.name) + '</span>' +
       '<span class="glance-due">' + esc(when) + "</span></div>" +
-      '<div class="glance-meta">Booking · ' + esc(ppl) + "</div></button></article>";
+      '<div class="ue-meta"><span>' + esc(ppl) + "</span></div></button>" +
+      actions +
+      "</article>";
   }
 
   function dueCard(o) {
@@ -930,7 +988,7 @@
     var body = dueHero(o) + asapPresets(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
-    return detailShell("Pickup", "", orderBands(o), body, incomingActions(o));
+    return detailShell(o.customer_name, "Pickup", orderBands(o), body, incomingActions(o));
   }
   function timeAdjIcon(plus) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
@@ -959,7 +1017,7 @@
   }
   function setAcceptBusy(btn, on) {
     if (!btn) return;
-    var row = btn.closest && (btn.closest(".asap-presets") || btn.closest(".row-acts"));
+    var row = btn.closest && (btn.closest(".ue-card-actions") || btn.closest(".asap-presets") || btn.closest(".row-acts"));
     var list = row ? row.querySelectorAll("button") : [btn];
     Array.prototype.forEach.call(list, function (b) { b.disabled = on; });
   }
@@ -1004,7 +1062,7 @@
     }
     actions += '<div class="row-acts">' +
       '<button type="button" class="decide-btn decide-print" data-act="reprint" data-id="' + o.id + '">Reprint docket</button></div>';
-    return detailShell("Pickup", "", orderBands(o), body, actions);
+    return detailShell(o.customer_name, "Pickup", orderBands(o), body, actions);
   }
 
   function bookingDetail(b) {
@@ -1030,6 +1088,31 @@
     var top = pane ? pane.scrollTop : 0;
     el.innerHTML = html || (emptyText ? '<div class="empty">' + emptyText + "</div>" : "");
     if (pane) pane.scrollTop = top;
+  }
+  function paintFilters(counts) {
+    var bar = $("order-filters");
+    if (!bar) return;
+    bar.hidden = false;
+    var filt = state.orderFilter || "all";
+    var pills = [
+      { id: "all", label: "All", n: counts.all },
+      { id: "new", label: "New", n: counts.new },
+      { id: "accepted", label: "Accepted", n: counts.accepted },
+      { id: "ready", label: "Ready", n: counts.ready },
+      { id: "bookings", label: "Bookings", n: counts.bookings }
+    ];
+    bar.innerHTML = pills.map(function (p) {
+      return '<button type="button" class="filter-pill' + (filt === p.id ? " is-on" : "") +
+        '" data-filter="' + p.id + '">' + esc(p.label) +
+        ' <span class="filter-count">' + p.n + "</span></button>";
+    }).join("");
+  }
+  function paintBoard(html) {
+    var el = $("orders-board");
+    if (!el) return;
+    var left = el.scrollLeft;
+    el.innerHTML = html || "";
+    el.scrollLeft = left;
   }
 
 
@@ -1224,21 +1307,41 @@
   function render() {
     var nw = newOrders(), pb = pendingBookings();
     if (state.loadedOnce) {
-      var fresh = nw.map(function (o) { return { t: o.created_at, h: glanceOrderCard(o, true) }; })
-        .concat(pb.map(function (b) { return { t: b.created_at, h: glanceBookingCard(b, true) }; }))
-        .sort(function (a, b) { return new Date(a.t) - new Date(b.t); });
-      fill("list-new", fresh.map(function (x) { return x.h; }).join(""), "");
-      var newGroup = $("list-new") && $("list-new").parentNode;
-      if (newGroup) newGroup.hidden = !fresh.length;
       var prog = progressOrders(), booked = upcomingBookings();
-      fill("list-progress", prog.map(function (o) { return glanceOrderCard(o, false); }).join(""), "");
-      var orderGroup = $("list-progress") && $("list-progress").parentNode;
-      if (orderGroup) orderGroup.hidden = !prog.length;
-      fill("list-booked", booked.map(function (b) { return glanceBookingCard(b, false); }).join(""), "");
-      var bookGroup = $("list-booked") && $("list-booked").parentNode;
-      if (bookGroup) bookGroup.hidden = !booked.length;
+      var ready = prog.filter(function (o) { return o.status === "ready"; });
+      var accepted = prog.filter(function (o) { return o.status !== "ready"; });
+      paintFilters({
+        all: nw.length + prog.length + pb.length + booked.length,
+        new: nw.length,
+        accepted: accepted.length,
+        ready: ready.length,
+        bookings: pb.length + booked.length
+      });
+      var filt = state.orderFilter || "all";
+      var cards = [];
+      if (filt === "all" || filt === "new") {
+        nw.forEach(function (o) { cards.push({ t: o.created_at, h: glanceOrderCard(o), k: 0 }); });
+      }
+      if (filt === "all" || filt === "accepted") {
+        accepted.forEach(function (o) { cards.push({ t: (orderDueAt(o) || o.created_at), h: glanceOrderCard(o), k: 1 }); });
+      }
+      if (filt === "all" || filt === "ready") {
+        ready.forEach(function (o) { cards.push({ t: (orderDueAt(o) || o.created_at), h: glanceOrderCard(o), k: 2 }); });
+      }
+      if (filt === "all" || filt === "bookings") {
+        pb.forEach(function (b) { cards.push({ t: b.created_at, h: glanceBookingCard(b), k: 0 }); });
+        booked.forEach(function (b) { cards.push({ t: bookingDateTime(b) || b.created_at, h: glanceBookingCard(b), k: 3 }); });
+      }
+      cards.sort(function (a, b) {
+        if (a.k !== b.k) return a.k - b.k;
+        return new Date(a.t) - new Date(b.t);
+      });
+      paintBoard(cards.map(function (x) { return x.h; }).join(""));
       var empty = $("orders-empty");
-      if (empty) empty.hidden = !!(fresh.length || prog.length || booked.length);
+      if (empty) {
+        empty.hidden = !!cards.length;
+        empty.textContent = state.loadedOnce && !cards.length ? "No orders." : "";
+      }
     }
     var n = nw.length + pb.length;
     document.title = (n ? "(" + n + ") " : "") + "Café Turquoise Orders";
@@ -1804,6 +1907,10 @@
     }
     if (t.id === "nav-btn") { toggleNav(); return; }
     if (t.id === "home-btn") return setTab("current");
+    if (t.dataset && t.dataset.filter) {
+      state.orderFilter = t.dataset.filter;
+      return render();
+    }
     if (t.id === "nav-dim") { closeNav(); return; }
     if (t.dataset.nav) {
       if (t.dataset.nav === "logout") return logOut();
