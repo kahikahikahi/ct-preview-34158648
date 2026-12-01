@@ -2111,3 +2111,19 @@ html body .bk-panel .bk-field select {
   .op-pickup-when{color:#eaeaea}
   .op-pickup-edit{color:#eaeaea}
 }
+
+
+/* Multiple live orders on this device */
+.op-live-list{text-align:left;margin:16px 0 0;padding:0}
+.op-live-item{padding:16px 0;border-top:1px solid var(--op-line,#e6e6e6)}
+.op-live-item:first-child{border-top:0;padding-top:8px}
+.op-live-when,.op-live-status,.op-live-items,.op-live-total,.op-live-notes{
+  margin:0 0 4px;padding:0;font-weight:400;line-height:1.4
+}
+.op-live-when{font-size:18px;color:inherit}
+.op-live-status,.op-live-items,.op-live-notes{font-size:15px;color:var(--op-mute,#5c5c5c)}
+.op-live-total{font-size:15px;margin-bottom:0}
+@media (prefers-color-scheme:dark){
+  .op-live-item{border-top-color:#2a2a2a}
+  .op-live-status,.op-live-items,.op-live-notes{color:#9a9a9a}
+}
