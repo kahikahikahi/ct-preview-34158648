@@ -633,8 +633,7 @@
   }
   function orderStatus(o) {
     if (o.status === "new") return { text: "New", kind: "new" };
-    if (o.status === "ready") return { text: "Ready", kind: "ok" };
-    if (o.status === "accepted" || o.status === "preparing") return { text: "Accepted", kind: "ok" };
+    if (o.status === "accepted" || o.status === "preparing" || o.status === "ready") return { text: "Accepted", kind: "ok" };
     if (o.status === "collected") return { text: "Picked up", kind: "ok" };
     if (o.status === "cancelled") return { text: "Cancelled", kind: "bad" };
     return { text: o.status, kind: "" };
@@ -822,7 +821,6 @@
   function cardKind(o) {
     if (!o) return "new";
     if (o.status === "new") return "new";
-    if (o.status === "ready") return "ready";
     if (o.status === "collected" || o.status === "cancelled") return "done";
     return "prep";
   }
@@ -831,7 +829,6 @@
     if (o.status === "cancelled") return "Cancelled";
     var k = cardKind(o);
     if (k === "new") return "New";
-    if (k === "ready") return "Ready";
     return "Accepted";
   }
   function itemCountLabel(o) {
@@ -1129,7 +1126,6 @@
       { id: "all", label: "All", n: counts.all },
       { id: "new", label: "New", n: counts.new },
       { id: "accepted", label: "Accepted", n: counts.accepted },
-      { id: "ready", label: "Ready", n: counts.ready },
       { id: "bookings", label: "Bookings", n: counts.bookings }
     ];
     bar.innerHTML = pills.map(function (p) {
@@ -1342,16 +1338,14 @@
     var nw = newOrders(), pb = pendingBookings();
     if (state.loadedOnce) {
       var prog = progressOrders(), booked = upcomingBookings();
-      var ready = prog.filter(function (o) { return o.status === "ready"; });
-      var accepted = prog.filter(function (o) { return o.status !== "ready"; });
       paintFilters({
         all: nw.length + prog.length + pb.length + booked.length,
         new: nw.length,
-        accepted: accepted.length,
-        ready: ready.length,
+        accepted: prog.length,
         bookings: pb.length + booked.length
       });
       var filt = state.orderFilter || "all";
+      if (filt === "ready") filt = "accepted";
       function foodDueMs(o) {
         var d = orderDueAt(o);
         return d ? d.getTime() : 0;
@@ -1366,10 +1360,7 @@
         nw.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 0 }); });
       }
       if (filt === "all" || filt === "accepted") {
-        accepted.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
-      }
-      if (filt === "all" || filt === "ready") {
-        ready.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
+        prog.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
       }
       if (filt === "all" || filt === "bookings") {
         pb.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });

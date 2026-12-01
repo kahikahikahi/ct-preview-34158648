@@ -970,7 +970,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 .ue-card.is-new { background: #fff8d6; border-left-color: #f5c400; }
 .ue-card.is-prep { background: #e6f2f2; border-left-color: #0f6e6e; }
-.ue-card.is-ready { background: #e8f5ec; border-left-color: #1f8a3b; }
+.ue-card.is-ready { background: #e6f2f2; border-left-color: #0f6e6e; }
 .ue-card.is-book,
 .ue-card.is-done { background: #f0f0f0; border-left-color: #6b6b6b; }
 
@@ -1022,7 +1022,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 .ue-card.is-new .ue-status { background: #f5c400; color: #1a1a1a; }
 .ue-card.is-prep .ue-status { background: #0f6e6e; color: #fff; }
-.ue-card.is-ready .ue-status { background: #1f8a3b; color: #fff; }
+.ue-card.is-ready .ue-status { background: #0f6e6e; color: #fff; }
 .ue-card.is-book .ue-status, .ue-card.is-done .ue-status { background: #6b6b6b; color: #fff; }
 .ue-type { font-size: 14px; font-weight: 400; color: var(--mute); }
 
@@ -1155,15 +1155,15 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 .ue-btn-accept:hover, .ue-btn-accept:active { background: #0a5252; color: #fff; }
 .ue-btn-ready {
-  background: #1f8a3b;
+  background: #0f6e6e;
   color: #fff;
   border: 0;
 }
-.ue-btn-ready:hover, .ue-btn-ready:active { background: #166b2e; color: #fff; }
-.ue-card.is-prep .ue-btn-ready { background: #0f6e6e; }
-.ue-card.is-prep .ue-btn-ready:hover, .ue-card.is-prep .ue-btn-ready:active { background: #0a5252; color: #fff; }
-.ue-card.is-ready .ue-btn-ready { background: #1f8a3b; }
-.ue-card.is-ready .ue-btn-ready:hover, .ue-card.is-ready .ue-btn-ready:active { background: #166b2e; color: #fff; }
+.ue-btn-ready:hover, .ue-btn-ready:active { background: #0a5252; color: #fff; }
+.ue-card.is-prep .ue-btn-ready,
+.ue-card.is-ready .ue-btn-ready { background: #0f6e6e; }
+.ue-card.is-prep .ue-btn-ready:hover, .ue-card.is-prep .ue-btn-ready:active,
+.ue-card.is-ready .ue-btn-ready:hover, .ue-card.is-ready .ue-btn-ready:active { background: #0a5252; color: #fff; }
 .ue-btn-ghost {
   background: transparent;
   color: var(--ink);
@@ -1325,7 +1325,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .ue-card-top, .ue-card-head { background: transparent; }
   .ue-card.is-new { background: #3a3208; border-left-color: #f5c400; }
   .ue-card.is-prep { background: #0c2424; border-left-color: #0f6e6e; }
-  .ue-card.is-ready { background: #0f2416; border-left-color: #1f8a3b; }
+  .ue-card.is-ready { background: #0c2424; border-left-color: #0f6e6e; }
   .ue-card.is-book, .ue-card.is-done { background: #1c1c1c; border-left-color: #6b6b6b; }
   .ue-card-actions { background: transparent; }
   .ue-btn-ghost { background: transparent; color: #eaeaea; border-color: #eaeaea; }

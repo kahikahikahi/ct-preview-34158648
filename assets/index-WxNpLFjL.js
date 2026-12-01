@@ -63,7 +63,7 @@ function ctSaveLives(e){try{const n=(e||[]).map(ctLiveToken).filter(Boolean);loc
 function ctSaveLive(e,n){const t=ctLiveToken(e);if(!t)return;if(n)t.snapshot=n;const r=ctLoadLives(),s=r.find(i=>i.request_id===t.request_id||t.id&&i.id===t.id);if(!t.snapshot&&s&&s.snapshot)t.snapshot=s.snapshot;ctSaveLives(r.filter(i=>i.request_id!==t.request_id&&(!t.id||!i.id||i.id!==t.id)).concat([t]))}
 function ctLoadLive(){const e=ctLoadLives();return e.length?e[e.length-1]:null}
 function ctClearLive(){try{localStorage.removeItem(ctLiveKey),localStorage.removeItem(ctLivesKey)}catch{}}
-function ctLiveStatus(e){const n=e&&e.status;return n==="accepted"||n==="preparing"?"Accepted":n==="ready"?"Ready":"Received"}
+function ctLiveStatus(e){const n=e&&e.status;return n==="accepted"||n==="preparing"||n==="ready"?"Accepted":"Received"}
 function ctItemSummary(e){return((e&&e.lines)||[]).map(n=>(n.qty||1)+" × "+n.name).join(", ")}
 function ctConfirmFromSnapshot(e){if(!e||!e.snapshot)return null;const n=Object.assign({},e.snapshot);return n._token=e,n}
 function ctMergeShown(e,n){const t=[],r={};function s(i){if(!i)return;const a=i._token&&i._token.request_id||i.number;if(!a){t.push(i);return}if(r[a]){const o=t.indexOf(r[a]);t[o]=i,r[a]=i;return}r[a]=i,t.push(i)}(n||[]).forEach(s),(e||[]).forEach(s);return t}
