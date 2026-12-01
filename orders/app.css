@@ -171,6 +171,7 @@ button.settings-head:active, button.detail-head:active {
   font-size: 14px; font-weight: 500; color: var(--mute);
   margin: 0; padding: 0 2px 12px;
   letter-spacing: .02em; text-transform: none;
+  text-align: center;
 }
 #orders-list .list {
   background: transparent;
