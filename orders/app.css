@@ -901,7 +901,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 20px 10px;
+  padding: 8px 20px 6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -939,18 +939,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .orders-board {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  align-content: start;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 8px 16px 20px;
+  padding: 4px 16px 12px;
   -webkit-overflow-scrolling: touch;
-}
-@media (min-width: 1024px) {
-  .orders-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .ue-card {
   position: relative;
@@ -961,30 +957,35 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   height: auto;
   min-height: min-content;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   background: var(--bg);
-  border-radius: 12px;
-  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  border: 0;
+  border-left: 8px solid var(--line);
   box-shadow: none;
   overflow: hidden;
   padding: 0;
   z-index: 0;
 }
-.ue-card.is-new { background: var(--bg); border-color: var(--accent); }
-.ue-card.is-prep { background: var(--bg); border-color: #2563eb; }
-.ue-card.is-ready { background: var(--bg); border-color: #7c3aed; }
+.ue-card.is-new { background: #fff8d6; border-left-color: #f5c400; }
+.ue-card.is-prep { background: #e6f2f2; border-left-color: #0f6e6e; }
+.ue-card.is-ready { background: #e8f5ec; border-left-color: #1f8a3b; }
 .ue-card.is-book,
-.ue-card.is-done { background: var(--bg); border-color: var(--line); }
+.ue-card.is-done { background: #f0f0f0; border-left-color: #6b6b6b; }
 
 .ue-card-body, .ue-card-actions { position: relative; z-index: 1; }
 .ue-card-body {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  width: 100%;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
   margin: 0;
-  padding: 0;
+  padding: 6px 12px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -993,7 +994,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   cursor: pointer;
   appearance: none;
   -webkit-tap-highlight-color: transparent;
-  overflow: visible;
+  overflow: hidden;
 }
 .ue-card-body:hover, .ue-card-body:active { background: transparent; color: inherit; }
 
@@ -1002,7 +1003,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 2px;
+  padding: 0;
   background: transparent;
 }
 
@@ -1010,17 +1011,19 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   display: inline-flex;
   align-items: center;
   flex: none;
-  border: 1.5px solid currentColor;
+  border: 0;
   border-radius: 6px;
-  padding: 1px 6px;
+  padding: 2px 7px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
+  color: #fff;
+  background: #6b6b6b;
 }
-.ue-card.is-new .ue-status { color: var(--accent); }
-.ue-card.is-prep .ue-status { color: #2563eb; }
-.ue-card.is-ready .ue-status { color: #7c3aed; }
-.ue-card.is-book .ue-status, .ue-card.is-done .ue-status { color: #444; }
+.ue-card.is-new .ue-status { background: #f5c400; color: #1a1a1a; }
+.ue-card.is-prep .ue-status { background: #0f6e6e; color: #fff; }
+.ue-card.is-ready .ue-status { background: #1f8a3b; color: #fff; }
+.ue-card.is-book .ue-status, .ue-card.is-done .ue-status { background: #6b6b6b; color: #fff; }
 .ue-type { font-size: 14px; font-weight: 400; color: var(--mute); }
 
 .ue-card-id {
@@ -1068,7 +1071,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .ue-meta {
   display: block;
-  padding: 0 12px 4px;
+  padding: 0;
   font-size: 13px;
   font-weight: 400;
   line-height: 1.3;
@@ -1078,17 +1081,17 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   text-overflow: ellipsis;
 }
 .ue-items {
-  list-style: none;
+  display: block;
   margin: 0;
-  padding: 0 12px 8px;
-  font-size: 14px;
+  padding: 0;
+  font-size: 13px;
   font-weight: 400;
   color: var(--ink);
-  line-height: 1.35;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.ue-items li { display: flex; gap: 8px; padding: 1px 0; }
-.ue-qty { flex: none; min-width: 1.1em; color: var(--mute); }
-.ue-more { color: var(--mute); font-size: 13px; }
 
 .ue-card-actions {
   flex: none;
@@ -1096,24 +1099,26 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   flex-direction: column;
   gap: 8px;
   padding: 8px 20px 16px;
-  background: var(--bg);
+  background: transparent;
 }
 .orders-board .ue-card-actions,
 #list-due .ue-card-actions {
   flex-direction: row;
   flex-wrap: nowrap;
-  align-items: stretch;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  padding: 0 10px 10px;
+  padding: 6px 10px 6px 0;
+  background: transparent;
 }
 .orders-board .ue-card-actions .ue-btn,
 #list-due .ue-card-actions .ue-btn {
-  flex: 1;
+  flex: none;
   width: auto;
-  min-width: 0;
+  min-width: 108px;
   min-height: 48px;
   height: 48px;
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: 15px;
   border-radius: 10px;
 }
@@ -1144,24 +1149,28 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   border: 0;
 }
 .ue-btn-accept {
-  background: var(--accent);
+  background: #0f6e6e;
   color: #fff;
   border: 0;
 }
 .ue-btn-accept:hover, .ue-btn-accept:active { background: #0a5252; color: #fff; }
 .ue-btn-ready {
-  background: #2563eb;
+  background: #1f8a3b;
   color: #fff;
   border: 0;
 }
-.ue-btn-ready:hover, .ue-btn-ready:active { background: #1d4ed8; color: #fff; }
+.ue-btn-ready:hover, .ue-btn-ready:active { background: #166b2e; color: #fff; }
+.ue-card.is-prep .ue-btn-ready { background: #0f6e6e; }
+.ue-card.is-prep .ue-btn-ready:hover, .ue-card.is-prep .ue-btn-ready:active { background: #0a5252; color: #fff; }
+.ue-card.is-ready .ue-btn-ready { background: #1f8a3b; }
+.ue-card.is-ready .ue-btn-ready:hover, .ue-card.is-ready .ue-btn-ready:active { background: #166b2e; color: #fff; }
 .ue-btn-ghost {
-  background: var(--bg);
+  background: transparent;
   color: var(--ink);
   border: 1.5px solid var(--ink);
   font-weight: 400;
 }
-.ue-btn-ghost:hover, .ue-btn-ghost:active { background: var(--bg); color: var(--ink); }
+.ue-btn-ghost:hover, .ue-btn-ghost:active { background: transparent; color: var(--ink); }
 .ue-btn:disabled { opacity: .45; }
 
 #orders-list .orders-empty {
@@ -1312,14 +1321,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .filter-pill.is-on, .filter-pill.is-on:hover, .filter-pill.is-on:active {
     background: var(--accent); border-color: var(--accent); color: #ffffff;
   }
-  .ue-card { background: #111; border-color: #2a2a2a; }
+  .ue-card { background: #111; border-color: transparent; border-left-color: #2a2a2a; }
   .ue-card-top, .ue-card-head { background: transparent; }
-  .ue-card.is-new { background: #111; border-color: var(--accent); }
-  .ue-card.is-prep { background: #111; border-color: #2563eb; }
-  .ue-card.is-ready { background: #111; border-color: #7c3aed; }
-  .ue-card.is-book, .ue-card.is-done { background: #111; border-color: #2a2a2a; }
-  .ue-card-actions { background: #111; }
-  .ue-btn-ghost { background: #111; color: #eaeaea; border-color: #eaeaea; }
+  .ue-card.is-new { background: #3a3208; border-left-color: #f5c400; }
+  .ue-card.is-prep { background: #0c2424; border-left-color: #0f6e6e; }
+  .ue-card.is-ready { background: #0f2416; border-left-color: #1f8a3b; }
+  .ue-card.is-book, .ue-card.is-done { background: #1c1c1c; border-left-color: #6b6b6b; }
+  .ue-card-actions { background: transparent; }
+  .ue-btn-ghost { background: transparent; color: #eaeaea; border-color: #eaeaea; }
   .ue-btn-accept, .decide-yes, .decide-yes:hover, .decide-yes:active {
     background: var(--accent); border-color: var(--accent); color: #fff;
   }

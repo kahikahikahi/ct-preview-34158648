@@ -842,13 +842,10 @@
   function cardItemLines(o) {
     var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
     if (!items.length) return "";
-    var shown = items.slice(0, 3);
-    var more = items.length - shown.length;
-    var html = '<ul class="ue-items">' + shown.map(function (it) {
-      return '<li><span class="ue-qty">' + (Number(it.qty) || 1) + "</span> " + esc(it.name) + "</li>";
-    }).join("");
-    if (more > 0) html += '<li class="ue-more">+' + more + " more</li>";
-    return html + "</ul>";
+    var text = items.map(function (it) {
+      return (Number(it.qty) || 1) + " × " + it.name;
+    }).join(", ");
+    return '<div class="ue-items">' + esc(text) + "</div>";
   }
   function cardMetaLine(o) {
     var pay = (isUnpaidCounter(o) || isUnpaidOnline(o)) ? "Not paid" : glancePay(o);
@@ -896,7 +893,7 @@
         '<button type="button" class="ue-btn ue-btn-ghost" data-act="bk-decline" data-id="' + b.id + '">Decline</button>' +
         '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button></div>';
     }
-    return '<article class="ue-card ' + (isNew ? "is-new" : "is-book") + '">' +
+    return '<article class="ue-card is-book">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
       '<div class="ue-card-top"><div class="ue-card-id"><span class="ue-status">' + esc(st.text) + "</span>" +
       '<span class="ue-name">' + esc(b.name) + "</span></div>" +
@@ -1355,23 +1352,32 @@
         bookings: pb.length + booked.length
       });
       var filt = state.orderFilter || "all";
+      function foodDueMs(o) {
+        var d = orderDueAt(o);
+        return d ? d.getTime() : 0;
+      }
+      function bookDueMs(b) {
+        var d = bookingDateTime(b);
+        if (d && !isNaN(d.getTime())) return d.getTime();
+        return b.created_at ? new Date(b.created_at).getTime() : 0;
+      }
       var cards = [];
       if (filt === "all" || filt === "new") {
-        nw.forEach(function (o) { cards.push({ t: o.created_at, h: glanceOrderCard(o), k: 0 }); });
+        nw.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 0 }); });
       }
       if (filt === "all" || filt === "accepted") {
-        accepted.forEach(function (o) { cards.push({ t: (orderDueAt(o) || o.created_at), h: glanceOrderCard(o), k: 1 }); });
+        accepted.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
       }
       if (filt === "all" || filt === "ready") {
-        ready.forEach(function (o) { cards.push({ t: (orderDueAt(o) || o.created_at), h: glanceOrderCard(o), k: 2 }); });
+        ready.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
       }
       if (filt === "all" || filt === "bookings") {
-        pb.forEach(function (b) { cards.push({ t: b.created_at, h: glanceBookingCard(b), k: 0 }); });
-        booked.forEach(function (b) { cards.push({ t: bookingDateTime(b) || b.created_at, h: glanceBookingCard(b), k: 3 }); });
+        pb.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });
+        booked.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });
       }
       cards.sort(function (a, b) {
         if (a.k !== b.k) return a.k - b.k;
-        return new Date(a.t) - new Date(b.t);
+        return a.t - b.t;
       });
       paintBoard(cards.map(function (x) { return x.h; }).join(""));
       var empty = $("orders-empty");
