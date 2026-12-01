@@ -212,7 +212,7 @@ button.top:hover, button.top:active { background: transparent; color: inherit; }
 .chev { width: 52px; height: 52px; display: block; }
 .row-acts {
   display: flex; align-items: stretch; align-self: stretch; flex: none;
-  gap: 0; padding: 0 0 0 8px;
+  gap: 12px; padding: 0 0 0 8px;
 }
 .decide-btn {
   box-sizing: border-box;
@@ -221,11 +221,15 @@ button.top:hover, button.top:active { background: transparent; color: inherit; }
   font: inherit; font-size: 18px; font-weight: 400; line-height: 1.2; white-space: nowrap;
   -webkit-tap-highlight-color: transparent; transition: none;
 }
-.decide-no {
-  background: #f3f3f3; border: 0; color: #111;
+.decide-no, .decide-edit, .decide-print, .decide-decline-quiet {
+  background: #fff; border: 2px solid #111; color: #111; font-weight: 400;
 }
-.decide-no:hover { background: #f3f3f3; color: #111; }
-.decide-no:active { background: #e4e4e4; color: #111; }
+.decide-no:hover, .decide-edit:hover, .decide-print:hover, .decide-decline-quiet:hover {
+  background: #fff; color: #111;
+}
+.decide-no:active, .decide-edit:active, .decide-print:active, .decide-decline-quiet:active {
+  background: #f3f3f3; color: #111;
+}
 .decide-yes {
   background: #111; border: 0; color: #fff;
 }
@@ -286,12 +290,9 @@ button.top:hover, button.top:active { background: transparent; color: inherit; }
 .pay-paid { color: var(--go-text); }
 .detail-actions { padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); margin-top: 0; justify-content: flex-start; }
 .detail-actions .btn { min-height: 48px; }
-.detail-actions .row-acts { padding: 0; height: 56px; width: 100%; align-self: stretch; gap: 0; }
+.detail-actions .row-acts { padding: 0; height: 56px; width: 100%; align-self: stretch; gap: 12px; }
 .detail-actions .decide-btn { height: 56px; width: auto; flex: 1; align-self: auto; }
 .detail-actions .decide-unpaid { flex: 1; min-width: 0; }
-.decide-edit { background: transparent; border: 0; color: #111; }
-.decide-edit:hover { background: transparent; color: #111; }
-.decide-edit:active { background: #f0f0f0; color: #111; }
 
 /* Settings + menu. Settings home is an iOS-style list, not pill buttons. */
 .settings { display: flex; flex-direction: column; gap: 0; margin-top: 0; padding: 0; }
@@ -361,21 +362,21 @@ button.top:hover, button.top:active { background: transparent; color: inherit; }
   text-align: left;
 }
 .modal-row:hover, .modal-row:active { background: var(--bg); color: var(--ink); }
-.modal-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; margin: 0; padding: 0; }
+.modal-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 12px; margin: 0; padding: 0 16px 16px; }
 .modal-actions .btn {
   flex: 1 1 50%; width: 50%; min-height: 68px; height: 68px;
-  padding: 0 12px; margin: 0; border: 0; border-radius: 0;
+  padding: 0 12px; margin: 0; border: 2px solid #111; border-radius: 0;
   font-size: 18px; font-weight: 400; white-space: nowrap;
-  background: #f3f3f3; color: #111;
+  background: #fff; color: #111;
 }
-.modal-actions .btn:hover, .modal-actions .btn:active { background: #f3f3f3; color: #111; border: 0; }
+.modal-actions .btn:hover, .modal-actions .btn:active { background: #f3f3f3; color: #111; border: 2px solid #111; }
 .modal-actions .btn-go, .modal-actions .btn-dark, .modal-actions .btn-stop {
-  background: #111; color: #fff;
+  background: #111; color: #fff; border-color: #111;
 }
 .modal-actions .btn-go:hover, .modal-actions .btn-go:active,
 .modal-actions .btn-dark:hover, .modal-actions .btn-dark:active,
 .modal-actions .btn-stop:hover, .modal-actions .btn-stop:active {
-  background: #111; color: #fff; border: 0;
+  background: #111; color: #fff; border-color: #111;
 }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; background: var(--ink); color: #fff; padding: 14px 22px; border-radius: var(--radius); font-size: 18px; max-width: calc(100% - 24px); }
@@ -408,7 +409,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .s-right { font-size: 16px; }
   .chev-btn { width: 56px; min-width: 56px; margin-left: 4px; }
   .chev { width: 40px; height: 40px; }
-  .row-acts { gap: 0; padding: 0 0 0 4px; }
+  .row-acts { gap: 12px; padding: 0 0 0 4px; }
   .decide-btn { width: 72px; font-size: 15px; }
   .detail-actions .decide-btn { width: auto; flex: 1; font-size: 16px; }
 }
@@ -499,21 +500,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Settings rows */
 .decide-print {
-  background: transparent;
-  border: 0;
-  color: var(--ink);
   width: auto;
   flex: 1;
   min-height: 56px;
   height: 56px;
-}
-.decide-print:hover {
-  background: transparent;
-  color: var(--ink);
-}
-.decide-print:active {
-  background: #f0f0f0;
-  color: var(--ink);
 }
 .detail-actions .row-acts { padding: 0 16px 10px; }
 .detail-actions .row-acts + .row-acts { padding-top: 0; }
@@ -675,18 +665,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   color: #888;
 }
 .detail-actions .incoming-acts { justify-content: center; }
-.decide-decline-quiet,
-.decide-decline-quiet:hover {
-  background: transparent;
-  color: var(--mute);
+.decide-decline-quiet {
   width: 100%;
   flex: 1;
-  font-size: 16px;
-  font-weight: 400;
-}
-.decide-decline-quiet:active {
-  background: #f0f0f0;
-  color: var(--ink);
 }
 
 
@@ -816,15 +797,23 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     border-color: #cccccc;
     color: #000000;
   }
-  .decide-no, .modal-actions .btn, .btn-stop, .btn-stop-line {
+  .decide-no, .decide-edit, .decide-print, .decide-decline-quiet,
+  .modal-actions .btn, .btn-stop, .btn-stop-line {
     background: #000000;
     color: #eaeaea;
-    border-color: #2a2a2a;
+    border-color: #eaeaea;
   }
-  .decide-no:hover, .decide-no:active,
-  .modal-actions .btn:hover, .modal-actions .btn:active {
+  .decide-no:hover, .decide-edit:hover, .decide-print:hover, .decide-decline-quiet:hover,
+  .modal-actions .btn:hover {
     background: #000000;
     color: #eaeaea;
+    border-color: #eaeaea;
+  }
+  .decide-no:active, .decide-edit:active, .decide-print:active, .decide-decline-quiet:active,
+  .modal-actions .btn:active {
+    background: #1a1a1a;
+    color: #eaeaea;
+    border-color: #eaeaea;
   }
   .switch { background: #eaeaea; }
   .switch::after { background: #000000; }
@@ -841,8 +830,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .edit-remove, .edit-remove:hover, .edit-remove:active,
   .edit-note-label { color: #eaeaea; }
   .edit-note { border-bottom-color: #eaeaea; background: #000000; color: #eaeaea; }
-  .decide-print, .decide-print:hover { color: #eaeaea; background: transparent; }
-  .decide-print:active { color: #eaeaea; background: #1a1a1a; }
   button:focus-visible { outline-color: #eaeaea; }
   .time-adj-btn, .time-adj-btn:hover {
     background: #eaeaea;
@@ -852,25 +839,11 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     background: #cccccc;
     color: #000000;
   }
-  .decide-edit, .decide-edit:hover { color: #eaeaea; background: transparent; }
-  .decide-edit:active { color: #eaeaea; background: #1a1a1a; }
-  .decide-decline-quiet, .decide-decline-quiet:hover {
-    background: transparent;
-    color: #9a9a9a;
-  }
-  .decide-decline-quiet:active {
-    background: #1a1a1a;
-    color: #eaeaea;
-  }
   .time-adj-btn:disabled, .time-adj-btn:disabled:hover, .time-adj-btn:disabled:active {
     background: #2b2b2b;
     color: #9a9a9a;
   }
   .menu-btn:active, .top-logo-btn:active, button.settings-head:active, button.detail-head:active {
-    background: #1a1a1a;
-    color: #eaeaea;
-  }
-  .decide-no:active, .modal-actions .btn:active {
     background: #1a1a1a;
     color: #eaeaea;
   }
