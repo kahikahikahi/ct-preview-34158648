@@ -859,7 +859,7 @@
     var html = '<article class="ue-card is-' + kind + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
       '<div class="ue-card-top"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
-      '<span class="ue-type">' + esc(fulfillShort(o)) + "<br>" + esc(glanceDue(o)) + "</span></div>" +
+      '<span class="ue-type">' + esc(fulfillShort(o)) + "</span></div>" +
       '<div class="ue-card-head"><span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
       '<div class="ue-meta"><span>' + esc(itemCountLabel(o)) + "</span>" +
       '<span class="ue-pay">' + esc(glancePay(o)) + "</span>" +
@@ -886,7 +886,7 @@
     return '<article class="ue-card ' + (isNew ? "is-new" : "is-book") + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
       '<div class="ue-card-top"><span class="ue-status">' + esc(st.text) + "</span>" +
-      '<span class="ue-type">Booking<br>' + esc(when) + "</span></div>" +
+      '<span class="ue-type">Booking</span></div>' +
       '<div class="ue-card-head"><span class="ue-name">' + esc(b.name) + "</span></div>" +
       '<div class="ue-meta"><span>' + esc(ppl) + "</span></div></button>" +
       actions +
