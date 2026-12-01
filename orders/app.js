@@ -859,7 +859,7 @@
     var html = '<article class="ue-card is-' + kind + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
       '<div class="ue-card-top"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
-      '<span class="ue-type">' + esc(fulfillShort(o)) + "</span></div>" +
+      '<span class="ue-type">' + esc(fulfillShort(o)) + "<br>" + esc(glanceDue(o)) + "</span></div>" +
       '<div class="ue-card-head"><span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
       '<div class="ue-meta"><span>' + esc(itemCountLabel(o)) + "</span>" +
       '<span class="ue-pay">' + esc(glancePay(o)) + "</span>" +
@@ -886,7 +886,7 @@
     return '<article class="ue-card ' + (isNew ? "is-new" : "is-book") + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
       '<div class="ue-card-top"><span class="ue-status">' + esc(st.text) + "</span>" +
-      '<span class="ue-type">Booking</span></div>' +
+      '<span class="ue-type">Booking<br>' + esc(when) + "</span></div>" +
       '<div class="ue-card-head"><span class="ue-name">' + esc(b.name) + "</span></div>" +
       '<div class="ue-meta"><span>' + esc(ppl) + "</span></div></button>" +
       actions +
@@ -1000,15 +1000,6 @@
     if (showAccept) html += '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
   }
-  function asapPresets(o) {
-    if (!isAsapOrder(o) || state.timeSet || isUnpaidOnline(o)) return "";
-    return '<div class="asap-presets" role="group" aria-label="Set pickup time and accept">' +
-      [{ mins: 0, label: "ASAP" }, { mins: 15, label: "15 min" }, { mins: 20, label: "20 min" }, { mins: 30, label: "30 min" }].map(function (p) {
-        return '<button type="button" class="asap-preset" data-act="accept-preset" data-mins="' + p.mins +
-          '" data-id="' + o.id + '">' + p.label + "</button>";
-      }).join("") +
-      "</div>";
-  }
   function incomingOrderDetail(o) {
     ensurePendingDue(o);
     var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
@@ -1029,7 +1020,6 @@
     var body = '<div class="due-hero"><div class="due-hero-label">Due</div>' +
       (orig ? '<div class="due-hero-current">Currently ' + esc(fmtTime(orig)) + "</div>" : "") +
       "</div>" +
-      asapPresets(o) +
       '<div class="time-adj" role="group" aria-label="Change due time">' +
         '<button type="button" class="time-adj-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' +
           (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
@@ -1938,12 +1928,6 @@
       state.pendingDueSaved = null;
       state.changingTime = false;
       return render();
-    }
-    if (act === "accept-preset" && (o = findOrder(id))) {
-      if (o.status !== "new") return;
-      var preset = parseInt(t.dataset.mins, 10);
-      if (!(preset >= 0 && preset <= 300)) return;
-      return sendAcceptMins(o, preset, t);
     }
     if (act === "accept" && (o = findOrder(id))) {
       return sendAccept(o, t);

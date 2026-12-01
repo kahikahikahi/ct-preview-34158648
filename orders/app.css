@@ -924,7 +924,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .ue-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   padding: 14px 16px 10px;
@@ -954,7 +954,13 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ue-card.is-prep .ue-status { color: #2563eb; }
 .ue-card.is-ready .ue-status { color: #7c3aed; }
 .ue-card.is-book .ue-status, .ue-card.is-done .ue-status { color: #444; }
-.ue-type { font-size: 14px; font-weight: 400; color: var(--mute); }
+.ue-type {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mute);
+  text-align: right;
+  line-height: 1.3;
+}
 
 .ue-card-head {
   display: flex;
