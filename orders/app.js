@@ -18,8 +18,8 @@
     Sun: [[660, 1260]]
   };
   var VOLUME_KEY = "ct-alert-volume";
-  var PAGES = ["current", "menu", "history", "printers", "settings"];
-  var PAGE_TITLE = { current: "Orders", menu: "Menu", history: "History", printers: "Printers", settings: "Settings" };
+  var PAGES = ["current", "menu", "history", "settings"];
+  var PAGE_TITLE = { current: "Orders", menu: "Menu", history: "History", settings: "Settings" };
   var PREP_MINUTES = 15;
   var QUICK_MINUTES = [10, 15, 20, 30, 45];
 

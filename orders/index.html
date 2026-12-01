@@ -27,11 +27,11 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
-  <link rel="stylesheet" href="./app.css?v=194" />
+  <link rel="stylesheet" href="./app.css?v=195" />
   <script defer src="./supabase-js-2.119.2.min.js"></script>
   <script defer src="../assets/libphonenumber-min.js?v=122"></script>
   <script defer src="../assets/phone.js?v=122"></script>
-  <script defer src="./app.js?v=194"></script>
+  <script defer src="./app.js?v=195"></script>
 </head>
 <body>
   <!-- Login -->
@@ -86,10 +86,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
           <span>History</span>
         </button>
-        <button type="button" class="nav-item" data-nav="printers">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v6H6z"/></svg>
-          <span>Printers</span>
-        </button>
       </nav>
       <div class="nav-rule" role="presentation"></div>
       <nav class="nav-list" aria-label="Account">
@@ -134,16 +130,6 @@
           <button type="button" class="more-btn" id="due-more" hidden>Show more</button>
         </div>
       </div>
-      <div class="pane" id="pane-printers" hidden>
-        <div class="wrap page-body">
-          <p class="hint">Printing isn’t set up yet.</p>
-          <div class="settings-list">
-            <button type="button" class="settings-row" id="test-print-btn">
-              <span>Test print</span>
-            </button>
-          </div>
-        </div>
-      </div>
       <div class="pane" id="pane-settings" hidden>
         <div class="wrap page-body">
           <section class="set-block">
@@ -179,6 +165,15 @@
               <button type="button" class="btn btn-big" id="close-today-btn">Close for today</button>
               <button type="button" class="btn btn-big" id="close-early-btn">Close early</button>
               <button type="button" class="btn btn-big" id="reopen-today-btn" hidden>Open as usual today</button>
+            </div>
+          </section>
+          <section class="set-block">
+            <h2>Printers</h2>
+            <p class="hint">Printing isn’t set up yet.</p>
+            <div class="settings-list">
+              <button type="button" class="settings-row" id="test-print-btn">
+                <span>Test print</span>
+              </button>
             </div>
           </section>
         </div>
