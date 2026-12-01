@@ -27,11 +27,11 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
-  <link rel="stylesheet" href="./app.css?v=195" />
+  <link rel="stylesheet" href="./app.css?v=196" />
   <script defer src="./supabase-js-2.119.2.min.js"></script>
   <script defer src="../assets/libphonenumber-min.js?v=122"></script>
   <script defer src="../assets/phone.js?v=122"></script>
-  <script defer src="./app.js?v=195"></script>
+  <script defer src="./app.js?v=196"></script>
 </head>
 <body>
   <!-- Login -->
@@ -56,13 +56,16 @@
   <!-- Main app -->
   <section id="screen-app" class="screen app" hidden>
     <header class="topbar">
+      <button type="button" class="top-logo-btn" id="home-btn" aria-label="Orders">
+        <img src="./eye.png" alt="" class="top-logo" width="28" height="28" />
+      </button>
+      <h1 class="page-title" id="page-title">Orders</h1>
+      <span id="conn" class="conn ok">OPEN</span>
       <button type="button" class="menu-btn" id="nav-btn" aria-label="Menu" aria-controls="nav-drawer" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
           <path d="M4 7h16M4 12h16M4 17h16"/>
         </svg>
       </button>
-      <h1 class="page-title" id="page-title">Orders</h1>
-      <span id="conn" class="conn ok">OPEN</span>
     </header>
     <div class="nav-dim" id="nav-dim"></div>
     <aside class="nav-drawer" id="nav-drawer">

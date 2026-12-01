@@ -1788,6 +1788,7 @@
       return;
     }
     if (t.id === "nav-btn") { toggleNav(); return; }
+    if (t.id === "home-btn") return setTab("current");
     if (t.id === "nav-dim") { closeNav(); return; }
     if (t.dataset.nav) {
       if (t.dataset.nav === "logout") return logOut();
