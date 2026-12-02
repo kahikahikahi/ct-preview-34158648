@@ -797,11 +797,11 @@
   }
   function glanceDueHtml(o) {
     var remain = glanceRemain(o);
-    var html = '<span class="glance-due">' + esc(glanceDue(o));
+    var html = '<span class="glance-due">' + esc(glanceDue(o)) + "</span>";
     if (remain) {
-      html += ' <span class="glance-remain' + (remain.late ? " is-late" : "") + '">' + esc(remain.text) + "</span>";
+      html += '<span class="glance-remain' + (remain.late ? " is-late" : "") + '">' + esc(remain.text) + "</span>";
     }
-    return html + "</span>";
+    return html;
   }
   function itemsSummary(o) {
     var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
@@ -864,12 +864,13 @@
   }
   function glanceOrderCard(o) {
     var kind = cardKind(o);
+    var unpaid = isUnpaidCounter(o) || isUnpaidOnline(o);
     var html = '<article class="ue-card is-' + kind + '">' +
       '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
       '<div class="ue-card-top"><div class="ue-card-id"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
       '<span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
       cardDueBlock(o) + "</div>" +
-      '<div class="ue-meta">' + cardMetaLine(o) + "</div>" +
+      '<div class="ue-meta' + (unpaid ? " is-unpaid" : "") + '">' + cardMetaLine(o) + "</div>" +
       "</button>" +
       cardActions(o) +
       "</article>";

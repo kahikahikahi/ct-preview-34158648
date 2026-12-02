@@ -1060,10 +1060,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 6px;
   width: auto;
   margin: 0;
-  padding: 6px 12px;
+  padding: 12px 14px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -1080,9 +1080,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   padding: 0;
   background: transparent;
+  flex-wrap: nowrap;
 }
 
 .ue-status {
@@ -1121,7 +1122,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   background: transparent;
 }
 .ue-name {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.25;
   color: var(--ink);
@@ -1135,28 +1136,46 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   padding: 0;
   text-align: right;
   min-width: 0;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 6px;
 }
-.ue-card .glance-due {
+.ue-card .glance-due,
+#orders-list .ue-card .glance-due {
   display: inline;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.25;
   color: var(--ink);
   white-space: nowrap;
 }
-.ue-card .glance-remain { font-size: 12px; font-weight: 400; color: var(--mute); }
-.ue-card .glance-remain.is-late { color: var(--danger); }
+.ue-card .glance-remain,
+#orders-list .ue-card .glance-remain {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.ue-card .glance-remain.is-late,
+#orders-list .ue-card .glance-remain.is-late { color: var(--danger); }
 
 .ue-meta {
   display: block;
   padding: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.3;
-  color: var(--mute);
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ue-meta.is-unpaid {
+  color: var(--danger);
+  font-weight: 500;
 }
 .ue-items {
   display: block;
@@ -1296,19 +1315,24 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     flex-direction: column;
     align-items: stretch;
   }
-  .ue-card-body { padding: 10px 12px 4px; }
+  .ue-card-body { padding: 12px 14px 8px; }
   .ue-card-top {
-    flex-wrap: wrap;
-    align-items: baseline;
+    flex-wrap: nowrap;
+    align-items: center;
   }
-  .ue-card-id { flex: 1 1 auto; max-width: 100%; }
-  .ue-name { flex: 1 1 auto; }
+  .ue-card-id { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .ue-name { flex: 1 1 auto; min-width: 0; }
   .ue-card-due {
-    flex: 1 0 auto;
-    text-align: right;
-    margin-left: auto;
+    flex: none;
+    margin-left: 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 1px;
   }
-  .ue-card .glance-due { white-space: normal; }
+  .ue-card .glance-due,
+  #orders-list .ue-card .glance-due { white-space: nowrap; }
 
   .due-hero { padding: 10px 16px 4px; }
   .incoming-cust { padding: 8px 0 4px; }
