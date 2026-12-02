@@ -652,10 +652,8 @@
     return '<span class="' + cls + (st.kind ? " " + st.kind : "") + '">' + ticks + esc(st.text) + "</span>";
   }
   function orderDay(o) {
-    if (isAsapDue(o)) return "ASAP";
-    if (o.ready_at) return dayShort(o.ready_at);
-    if (o.pickup_type === "later" && o.pickup_at) return dayShort(o.pickup_at);
-    return "ASAP";
+    var when = orderDueAt(o);
+    return when ? dayShort(when) : "";
   }
   function weekdayShort(d) {
     var day = new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, weekday: "short" }).format(d instanceof Date ? d : new Date(d)).replace(/\./g, "");
@@ -677,7 +675,6 @@
     return "Due " + wk + " " + (p.day || "") + " " + (p.month || "") + ", " + time;
   }
   function orderDue(o) {
-    if (isAsapDue(o)) return "ASAP";
     var when = orderDueAt(o);
     return when ? dueLabel(when) : "";
   }
@@ -787,12 +784,10 @@
     return weekdayShort(dt) + " " + time;
   }
   function glanceDue(o) {
-    if (isAsapDue(o)) return "ASAP";
     var when = orderDueAt(o);
-    return when ? glanceWhen(when) : "ASAP";
+    return when ? glanceWhen(when) : "";
   }
   function glanceRemain(o) {
-    if (isAsapDue(o)) return null;
     var when = orderDueAt(o);
     if (!when) return null;
     var mins = Math.round((when.getTime() - Date.now()) / 60000);
@@ -908,7 +903,8 @@
   function isAsapOrder(o) {
     return !!(o && !(o.pickup_type === "later" && o.pickup_at));
   }
-  // ASAP accept stores ready_at = now for sorting, but the due time shown is "ASAP".
+  // True when this was an ASAP order accepted with no extra wait (ready_at ≈ accepted_at).
+  // Staff screens must still show the clock time, not the word ASAP.
   function isAsapDue(o) {
     if (!isAsapOrder(o)) return false;
     if (!o.ready_at) return true;
@@ -966,13 +962,10 @@
     return orderDueAt(o);
   }
   function dueHero(o) {
-    if (isAsapDue(o) && !state.timeSet) {
-      return '<div class="due-hero"><div class="due-hero-line">Ready ASAP</div></div>';
-    }
     var when = currentDue(o);
     if (!when) return "";
     var rem = dueMinsFromNow(o);
-    var minsPart = rem < 1 ? "now" : "in " + rem + " min";
+    var minsPart = rem > 0 ? "in " + rem + " min" : rem < 0 ? (-rem) + " min late" : "now";
     return '<div class="due-hero"><div class="due-hero-line">Ready at ' +
       esc(fmtTime(when)) + " · " + esc(minsPart) + "</div></div>";
   }
@@ -1015,7 +1008,6 @@
     return html + "</div>";
   }
   function incomingOrderDetail(o) {
-    ensurePendingDue(o);
     var body = dueHero(o) + slimCustomer(o) + itemList(o) + noteHtml("Order note", o.notes) +
       '<div class="totals"><span>Total</span><span>' + money(o.total_cents) + "</span></div>" +
       '<div class="pay-line"><span>Payment</span><span>' + payText(o) + "</span></div>";
@@ -1075,7 +1067,7 @@
       if (r.error) throw r.error;
       var row = r.data && r.data[0];
       if (row && row.ready_at) o.ready_at = row.ready_at;
-      toast(o.customer_name + "'s order accepted" + (mins === 0 ? ", pickup ASAP" : (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : "")));
+      toast(o.customer_name + "'s order accepted" + (o.ready_at ? ", ready at " + fmtTime(o.ready_at) : ""));
       acceptBusyId = null;
       refresh();
     }).catch(function (e) {
@@ -1249,10 +1241,10 @@
     if (!detailEl) return;
     var key = detailPaintKey(d);
     var line = "";
-    if (!state.changingTime && !state.editing && d && findOrder(d.id) && !isAsapDue(d)) {
+    if (!state.changingTime && !state.editing && d && findOrder(d.id)) {
       var rem = dueMinsFromNow(d);
       var when = currentDue(d);
-      if (when) line = "Ready at " + fmtTime(when) + " · " + (rem < 1 ? "now" : "in " + rem + " min");
+      if (when) line = "Ready at " + fmtTime(when) + " · " + (rem > 0 ? "in " + rem + " min" : rem < 0 ? (-rem) + " min late" : "now");
     }
     if (paintedDetailKey === key) {
       var label = detailEl.querySelector(".due-hero-line");
@@ -1358,13 +1350,13 @@
       if (ch) patchTimeAdjust(ch);
     } else if (state.detail && !state.editing) {
       var d = findOrder(state.detail);
-      if (d && !isAsapDue(d)) {
+      if (d) {
         var label = document.querySelector("#order-detail .due-hero-line");
         if (label) {
           var rem = dueMinsFromNow(d);
           var when = currentDue(d);
           if (when) {
-            var line = "Ready at " + fmtTime(when) + " · " + (rem < 1 ? "now" : "in " + rem + " min");
+            var line = "Ready at " + fmtTime(when) + " · " + (rem > 0 ? "in " + rem + " min" : rem < 0 ? (-rem) + " min late" : "now");
             if (label.textContent !== line) label.textContent = line;
           }
         }
@@ -1815,10 +1807,8 @@
     return o.payment_status === "paid" ? "Paid at the counter" : "Pay at the counter";
   }
   function pickupDocketLine(o) {
-    if (isAsapDue(o)) return "PICKUP  ASAP";
-    if (o.pickup_type === "later" && o.pickup_at) return "PICKUP  " + fmtTime(o.pickup_at);
-    if (o.ready_at) return "PICKUP  " + fmtTime(o.ready_at);
-    return "PICKUP  ASAP";
+    var when = orderDueAt(o);
+    return when ? "PICKUP  " + fmtTime(when) : "";
   }
   function docketCenter(s, width) {
     s = String(s || "");
