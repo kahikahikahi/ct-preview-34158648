@@ -2142,3 +2142,8 @@ html body .bk-panel .bk-field select {
 html body .op.op-step-pay #ct-pay{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:120px;scrollbar-width:none}
 html body .op.op-step-pay #ct-pay::-webkit-scrollbar{display:none}
 html.ct-scroll-lock,html.ct-scroll-lock body{overscroll-behavior:none}
+
+#ct-pay-wallets{margin:0 0 4px}
+#ct-pay-express{min-height:0}
+.ct-pay-or{margin:16px 0 4px;text-align:center;font-size:16px;font-weight:400;line-height:1.4;color:#444}
+@media (prefers-color-scheme: dark){.ct-pay-or{color:#9a9a9a}}
