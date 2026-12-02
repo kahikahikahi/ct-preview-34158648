@@ -2147,3 +2147,5 @@ html.ct-scroll-lock,html.ct-scroll-lock body{overscroll-behavior:none}
 #ct-pay-express{min-height:0}
 .ct-pay-or{margin:16px 0 4px;text-align:center;font-size:16px;font-weight:400;line-height:1.4;color:#444}
 @media (prefers-color-scheme: dark){.ct-pay-or{color:#9a9a9a}}
+#ct-pay.ct-warm{position:absolute;left:0;right:0;top:0;visibility:hidden;height:0;overflow:hidden;pointer-events:none}
+#ct-pay-wallets.ct-off{height:0;overflow:hidden;margin:0;visibility:hidden}

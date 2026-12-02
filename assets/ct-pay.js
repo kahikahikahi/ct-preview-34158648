@@ -106,7 +106,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     loadStripeJs().then(function () {
       if (warm !== w) return;
       var box = ensurePanel();
-      if (!visible) box.hidden = true;
+      if (!visible) { box.hidden = false; box.classList.add("ct-warm"); }
       w.stripe = window.Stripe(pk);
       w.elements = w.stripe.elements({
         mode: "payment",
@@ -148,7 +148,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
   function paymentOptions() {
     return {
       layout: { type: "accordion", defaultCollapsed: false, radios: "never", spacedAccordionItems: false },
-      wallets: { applePay: "never", googlePay: "never" }
+      wallets: { applePay: "auto", googlePay: "auto" }
     };
   }
 
@@ -165,14 +165,14 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
       paymentMethodOrder: ["applePay", "googlePay"],
       layout: { maxColumns: 1, maxRows: 2, overflow: "never" },
       buttonType: { applePay: "plain", googlePay: "pay" },
-      buttonTheme: { applePay: "black", googlePay: "black" },
+      buttonTheme: isDark() ? { applePay: "white", googlePay: "white" } : { applePay: "black", googlePay: "black" },
       buttonHeight: 48
     };
   }
 
   function setWalletsVisible(on) {
     var wrap = document.getElementById("ct-pay-wallets");
-    if (wrap) wrap.hidden = !on;
+    if (wrap) wrap.classList.toggle("ct-off", !on);
   }
 
   function walletsAvailable(methods) {
@@ -185,17 +185,40 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     return d;
   }
 
+  /* Apple Pay / Google Pay buttons at the top. If Stripe has nothing to show there (no wallet on this
+     device, or the Express Checkout Element can't start), it is removed again so the card form shows the
+     wallets itself, as it did before. Apple Pay is never lost. */
+  function dropExpress(w) {
+    if (!w) return;
+    var e = w.express;
+    w.express = null;
+    w.walletsOn = false;
+    w.expressGone = true;
+    if (w.expressTimer) { clearTimeout(w.expressTimer); w.expressTimer = null; }
+    setWalletsVisible(false);
+    if (e) { try { e.unmount(); } catch (e1) {} try { e.destroy(); } catch (e2) {} }
+  }
+
   function mountExpress(w) {
     if (!w || !w.elements || w.express) return w && w.express;
+    if (w.expressGone) return null;
     var el = document.getElementById("ct-pay-express");
     if (!el) return null;
-    var express = w.elements.create("expressCheckout", expressOptions());
+    var express;
+    try { express = w.elements.create("expressCheckout", expressOptions()); } catch (err) { dropExpress(w); return null; }
     express.on("availablepaymentmethodschange", function (ev) {
-      w.walletsOn = walletsAvailable(ev && ev.paymentMethods);
-      setWalletsVisible(w.walletsOn);
+      if (w.expressTimer) { clearTimeout(w.expressTimer); w.expressTimer = null; }
+      if (walletsAvailable(ev && ev.paymentMethods)) {
+        w.walletsOn = true;
+        setWalletsVisible(true);
+      } else {
+        dropExpress(w);
+      }
     });
+    express.on("loaderror", function () { dropExpress(w); });
     express.mount("#ct-pay-express");
     w.express = express;
+    w.expressTimer = setTimeout(function () { if (!w.walletsOn) dropExpress(w); }, 8000);
     return express;
   }
 
@@ -248,10 +271,14 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     });
   }
 
+  function isDark() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+
   function appearance() {
-    var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var dark = isDark();
     return {
-      theme: "flat",
+      theme: dark ? "night" : "flat",
       variables: {
         fontFamily: "Arial, Helvetica, sans-serif",
         fontSizeBase: "16px",
@@ -277,6 +304,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
         },
         ".Input:focus": { boxShadow: "none" },
         ".Tab": { border: "0", boxShadow: "none", borderRadius: "0" },
+        ".AccordionItem": { border: "0", boxShadow: "none", borderRadius: "0" },
         ".Tab--selected": { boxShadow: "none", backgroundColor: dark ? "#1a1a1a" : "#f3f3f3" },
         ".Block": { boxShadow: "none", border: "0" },
         ".Label": { fontWeight: "400" }
@@ -369,7 +397,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     box.id = "ct-pay";
     box.innerHTML =
       '<p class="ct-pay-when" id="ct-pay-when"></p>' +
-      '<div id="ct-pay-wallets" hidden>' +
+      '<div id="ct-pay-wallets" class="ct-off">' +
         '<div id="ct-pay-express"></div>' +
         '<p class="ct-pay-or" id="ct-pay-or">or pay by card</p>' +
       '</div>' +
@@ -445,6 +473,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     var scroll = document.getElementById("op-scroll");
     if (scroll) scroll.hidden = true;
     box.hidden = false;
+    box.classList.remove("ct-warm");
     setPayWhen();
     var btn = document.getElementById("ct-pay-btn");
     if (btn) { btn.disabled = true; if (!btn.textContent) btn.textContent = "Pay"; }
@@ -572,6 +601,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
             var scroll = document.getElementById("op-scroll");
             if (scroll) scroll.hidden = true;
             box.hidden = false;
+            box.classList.remove("ct-warm");
 
             var amount = j.amount != null ? j.amount : opts.total_cents;
             var w = warm;
@@ -681,6 +711,14 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
       if (s && s.order && s.abandoned) enqueueCancel(s.order);
     });
     if (visible && visible.order && visible.abandoned) enqueueCancel(visible.order);
+  }
+  if (typeof window !== "undefined" && window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    var onScheme = function () {
+      if (warm && warm.elements) { try { warm.elements.update({ appearance: appearance() }); } catch (e) {} }
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onScheme);
+    else if (mq.addListener) mq.addListener(onScheme);
   }
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", function () {
