@@ -875,7 +875,6 @@
       '<span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
       cardDueBlock(o) + "</div>" +
       '<div class="ue-meta">' + cardMetaLine(o) + "</div>" +
-      cardItemLines(o) +
       "</button>" +
       cardActions(o) +
       "</article>";
