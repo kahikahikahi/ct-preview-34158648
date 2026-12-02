@@ -286,7 +286,7 @@
   }
   function needsBack() {
     if (state.changingTime || state.editing) return true;
-    if (state.detail && (state.detailFrom === "history" || state.detailFrom === "due")) return true;
+    if (state.detail) return true;
     return false;
   }
   function paintChrome() {
