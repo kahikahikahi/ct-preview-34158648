@@ -79,16 +79,6 @@
 
   // ---------- helpers ----------
   function $(id) { return document.getElementById(id); }
-  function pinShell() {
-    try { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); } catch (e1) {}
-    var html = document.documentElement, body = document.body;
-    if (html) { html.scrollTop = 0; html.scrollLeft = 0; }
-    if (body) { body.scrollTop = 0; body.scrollLeft = 0; }
-    var app = $("screen-app");
-    if (app) { app.scrollTop = 0; app.scrollLeft = 0; }
-    var panes = document.querySelector("#screen-app .panes");
-    if (panes) { panes.scrollTop = 0; panes.scrollLeft = 0; }
-  }
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -185,7 +175,6 @@
   function show(screen) {
     ["login", "denied", "app"].forEach(function (s) { $("screen-" + s).hidden = s !== screen; });
     if (screen !== "app") closeNav();
-    pinShell();
   }
 
   function alertGain() { return Math.max(0, Math.min(100, Number(state.volume) || 0)) / 100; }
@@ -276,71 +265,12 @@
       el.classList.toggle("is-current", tab === state.tab);
     });
   }
-  function visiblePaneName() {
-    if (state.detail || state.changingTime || state.editing) return "current";
-    return state.tab || "current";
-  }
-  function concealPane(name) {
-    var el = $("pane-" + name);
-    if (!el || el.hidden) return;
-    if (name === "current") {
-      var list = $("orders-list");
-      var board = $("orders-board");
-      if (board && list && !list.hidden) listScroll.current = board.scrollTop;
-      if (board) board.scrollTop = 0;
-    } else if (listScroll[name] != null) {
-      listScroll[name] = el.scrollTop;
-    }
-    el.scrollTop = 0;
-    el.hidden = true;
-    pinShell();
-  }
   function showPanes() {
-    var want = visiblePaneName();
     PAGES.forEach(function (p) {
-      if (p !== want) concealPane(p);
+      var el = $("pane-" + p);
+      if (el) el.hidden = p !== state.tab;
     });
-    var el = $("pane-" + want);
-    if (el) el.hidden = false;
-    pinShell();
     paintChrome();
-  }
-  function concealList() {
-    var list = $("orders-list");
-    var board = $("orders-board");
-    if (!list || list.hidden) return;
-    if (board) {
-      listScroll.current = board.scrollTop;
-      board.scrollTop = 0;
-    }
-    list.hidden = true;
-    pinShell();
-  }
-  function revealList() {
-    var list = $("orders-list");
-    var board = $("orders-board");
-    if (!list) return;
-    list.hidden = false;
-    if (board) board.scrollTop = listScroll.current || 0;
-    pinShell();
-  }
-  function concealDetail() {
-    var detail = $("order-detail");
-    if (!detail || detail.hidden) return;
-    var body = detail.querySelector(".detail-body");
-    if (body) {
-      listScroll.detail = body.scrollTop;
-      body.scrollTop = 0;
-    }
-    detail.hidden = true;
-    detail.innerHTML = "";
-    paintedDetailKey = null;
-    pinShell();
-  }
-  function revealDetail() {
-    var detail = $("order-detail");
-    if (detail) detail.hidden = false;
-    pinShell();
   }
   function chromeTitle() {
     return PAGE_TITLE[state.tab] || "Orders";
@@ -1286,9 +1216,7 @@
     if (listEl) listEl.hidden = true;
     detailEl.hidden = false;
     detailEl.innerHTML = orderEdit(o);
-    var body = detailEl.querySelector(".detail-body");
-    if (body) body.scrollTop = 0;
-    pinShell();
+    if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
   }
   function saveEdit() {
     var d = state.editing, id = state.detail;
@@ -1338,9 +1266,7 @@
     } else {
       detailEl.innerHTML = findOrder(state.detail) ? orderDetail(d) : bookingDetail(d);
     }
-    var body = detailEl.querySelector(".detail-body");
-    if (body) body.scrollTop = 0;
-    pinShell();
+    if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
   }
 
   function listIsOnScreen() {
@@ -1451,7 +1377,7 @@
   var histLock = false;
   var histDepth = 0;
   var pendingPops = 0;
-  var listScroll = { current: 0, history: 0, menu: 0, settings: 0, detail: 0 };
+  var listScroll = { current: 0, history: 0 };
   function viewSig() {
     return [state.tab, state.detail || "", !!state.changingTime, !!state.editing].join("|");
   }
@@ -1468,29 +1394,22 @@
   function saveListScroll() {
     var list = $("orders-list");
     var board = $("orders-board");
-    var cur = $("pane-current");
-    if (board && list && !list.hidden && cur && !cur.hidden) listScroll.current = board.scrollTop;
-    ["history", "menu", "settings"].forEach(function (name) {
-      var el = $("pane-" + name);
-      if (el && !el.hidden) listScroll[name] = el.scrollTop;
-    });
-  }
-  function restoreScreenScroll() {
-    if (state.detail || state.changingTime || state.editing) { pinShell(); return; }
-    if (state.tab === "current") {
-      var board = $("orders-board");
-      if (board) board.scrollTop = listScroll.current || 0;
-    } else {
-      var pane = $("pane-" + state.tab);
-      if (pane && listScroll[state.tab] != null) pane.scrollTop = listScroll[state.tab] || 0;
-    }
-    pinShell();
+    if (board && list && !list.hidden) listScroll.current = board.scrollTop;
+    var hist = $("pane-history");
+    if (hist && !hist.hidden) listScroll.history = hist.scrollTop;
   }
   function restoreListScroll() {
-    restoreScreenScroll();
     requestAnimationFrame(function () {
-      restoreScreenScroll();
-      requestAnimationFrame(function () { restoreScreenScroll(); });
+      requestAnimationFrame(function () {
+        if (state.detail || state.changingTime || state.editing) return;
+        if (state.tab === "current") {
+          var board = $("orders-board");
+          if (board) board.scrollTop = listScroll.current;
+        } else if (state.tab === "history") {
+          var hist = $("pane-history");
+          if (hist) hist.scrollTop = listScroll.history;
+        }
+      });
     });
   }
   function popAppHistory(n) {
@@ -1591,7 +1510,6 @@
     }
   }
   window.addEventListener("popstate", function (e) {
-    pinShell();
     if (!state.started) return;
     if (histLock || pendingPops > 0) {
       if (pendingPops > 0) {
@@ -1624,8 +1542,8 @@
       else {
         state.tab = "current";
         showPanes();
-        concealList();
-        revealDetail();
+        if (listEl) listEl.hidden = true;
+        if (detailEl) detailEl.hidden = false;
         if (!$("order-edit") && !$("edit-order-notes")) paintEdit();
         renderPages();
         setConn();
@@ -1641,9 +1559,11 @@
       else {
         state.tab = "current";
         showPanes();
-        concealList();
-        revealDetail();
-        if (detailEl) paintDetail(ch, detailEl);
+        if (listEl) listEl.hidden = true;
+        if (detailEl) {
+          detailEl.hidden = false;
+          paintDetail(ch, detailEl);
+        }
         renderPages();
         setConn();
         updateRinging();
@@ -1655,19 +1575,21 @@
     if (state.detail && d) {
       state.tab = state.detailFrom === "history" ? "history" : "current";
       showPanes();
-      concealList();
-      revealDetail();
+      $("pane-current").hidden = false;
+      if (state.tab !== "current") $("pane-" + state.tab).hidden = true;
+      listEl.hidden = true;
+      detailEl.hidden = false;
       paintDetail(d, detailEl);
     } else if (listEl && detailEl) {
-      concealDetail();
+      paintedDetailKey = null;
       showPanes();
-      if (state.tab === "current") {
-        revealList();
-        paintBoardLists();
-      }
+      listEl.hidden = false;
+      detailEl.hidden = true;
+      detailEl.innerHTML = "";
+      if (state.tab === "current") paintBoardLists();
+      restoreListScroll();
     }
     renderPages();
-    restoreListScroll();
     setConn();
     updateRinging();
     pushAppView();
@@ -2386,7 +2308,6 @@
     state.started = true;
     requestWakeLock();
     unlockAudio();
-    try { history.scrollRestoration = "manual"; } catch (eSR) {}
     try { history.replaceState({ ct: true, view: viewSig() }, ""); } catch (e) {}
     rememberView();
     setTab(state.tab);
@@ -2398,28 +2319,6 @@
     pollTimer = setInterval(function () { refresh(); }, POLL_MS);
   }
   function tick() { setConn(); if (state.started && state.loadedOnce) patchVisibleTimes(); }
-
-  try { history.scrollRestoration = "manual"; } catch (eSR0) {}
-  (function armShellLock() {
-    function pin() { pinShell(); }
-    window.addEventListener("scroll", pin, true);
-    document.addEventListener("scroll", pin, true);
-    window.addEventListener("orientationchange", pin);
-    window.addEventListener("pageshow", function () { pin(); setTimeout(pin, 100); setTimeout(pin, 500); });
-    window.addEventListener("load", function () { pin(); setTimeout(pin, 100); setTimeout(pin, 500); });
-    window.addEventListener("resize", pin);
-    pin(); setTimeout(pin, 0);
-    document.addEventListener("focusin", function () { pin(); setTimeout(pin, 50); setTimeout(pin, 300); });
-    document.addEventListener("focusout", function () { setTimeout(pin, 0); setTimeout(pin, 300); });
-    document.addEventListener("click", function () {
-      pin();
-      requestAnimationFrame(function () { pin(); requestAnimationFrame(pin); });
-    }, true);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", pin);
-      window.visualViewport.addEventListener("scroll", pin);
-    }
-  })();
 
   function onAppVisible() { refreshAuth(false); }
   document.addEventListener("visibilitychange", function () {
