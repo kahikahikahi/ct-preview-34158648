@@ -1081,7 +1081,6 @@
     });
   }
   function sendAccept(o, btn) {
-    if (isAsapOrder(o) && !state.timeSet) return sendAcceptMins(o, 0, btn);
     sendAcceptMins(o, acceptMinutes(o), btn);
   }
   function orderDetail(o) {
