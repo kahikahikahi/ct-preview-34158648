@@ -147,7 +147,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
 
   function paymentOptions() {
     return {
-      layout: { type: "accordion", defaultCollapsed: false, radios: true, spacedAccordionItems: true },
+      layout: { type: "accordion", defaultCollapsed: true, radios: true, spacedAccordionItems: true },
       wallets: { applePay: "auto", googlePay: "auto" }
     };
   }
