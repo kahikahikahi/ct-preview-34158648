@@ -23,8 +23,7 @@ html, body {
   width: 100%;
   max-width: 100%;
   height: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  max-height: 100%;
   overflow: hidden;
   overflow-x: hidden;
 }
@@ -61,7 +60,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 
 .screen { min-height: 100%; }
 .center, #screen-login, #screen-denied { background: var(--bg); }
-.center { display: flex; align-items: center; justify-content: center; padding: 24px; padding-top: calc(24px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); min-height: 100%; min-height: 100dvh; max-height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+.center { display: flex; align-items: center; justify-content: center; padding: 24px; padding-top: calc(24px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); height: 100%; height: var(--app-h, 100%); min-height: 0; max-height: none; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: center; }
 
 /* Buttons: Ready / Picked up / Send / Log in = solid black; Cancel = quiet outline. */
 .btn {
@@ -101,7 +100,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .denied { font-size: 22px; text-align: center; margin: 8px 0; }
 
 /* App layout. Centred column on desktop; two-pane when a detail is open on a wide screen. */
-.app { display: flex; flex-direction: column; height: 100%; height: 100dvh; max-height: 100dvh; overflow: hidden; background: var(--bg); }
+.app { display: flex; flex-direction: column; height: 100%; height: var(--app-h, 100%); max-height: none; overflow: hidden; background: var(--bg); }
 .topbar {
   display: flex; align-items: center; gap: 4px;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); border-bottom: 1px solid var(--line);

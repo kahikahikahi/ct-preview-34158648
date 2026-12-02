@@ -2389,7 +2389,17 @@
     function home() {
       try { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); } catch (e1) {}
     }
-    function homeSoon() { home(); requestAnimationFrame(home); setTimeout(home, 120); }
+    function sizeShell() {
+      var vv = window.visualViewport, h = Math.round((vv && vv.height) || window.innerHeight || 0);
+      if (h > 200) document.documentElement.style.setProperty("--app-h", h + "px");
+    }
+    function homeSoon() { sizeShell(); home(); requestAnimationFrame(function () { sizeShell(); home(); }); setTimeout(function () { sizeShell(); home(); }, 120); }
+    window.addEventListener("resize", homeSoon);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", homeSoon);
+      window.visualViewport.addEventListener("scroll", home);
+    }
+    sizeShell();
     window.addEventListener("scroll", home, { passive: true });
     window.addEventListener("popstate", homeSoon);
     window.addEventListener("pageshow", homeSoon);
