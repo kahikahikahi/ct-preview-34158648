@@ -843,7 +843,7 @@
   }
   function cardMetaLine(o) {
     var pay = (isUnpaidCounter(o) || isUnpaidOnline(o)) ? "Not paid" : glancePay(o);
-    return esc(fulfillShort(o)) + " · " + esc(itemCountLabel(o)) + " · " + esc(pay);
+    return esc(pay);
   }
   function cardDueBlock(o) {
     return '<div class="ue-card-due">' + glanceDueHtml(o) + "</div>";
