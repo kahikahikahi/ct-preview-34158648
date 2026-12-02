@@ -1063,16 +1063,26 @@
     if (acceptBusyId) return;
     acceptBusyId = o.id;
     setAcceptBusy(btn, true);
+    var prevStatus = o.status, prevReady = o.ready_at, prevAccepted = o.accepted_at;
+    o.status = "accepted";
+    o.accepted_at = new Date().toISOString();
+    o.ready_at = mins > 0 ? new Date(Date.now() + mins * 60000).toISOString() : o.accepted_at;
+    clearIncomingState();
+    state.detail = null;
+    state.timeFrom = null;
+    paintedBoardHtml = null;
+    render();
     sb.rpc("accept_order", { p_order_id: o.id, p_minutes: mins }).then(function (r) {
       if (r.error) throw r.error;
       var row = r.data && r.data[0];
-      clearIncomingState();
-      state.detail = null;
-      state.timeFrom = null;
+      if (row && row.ready_at) o.ready_at = row.ready_at;
       toast(o.customer_name + "'s order accepted" + (mins === 0 ? ", pickup ASAP" : (row && row.ready_at ? ", ready at " + fmtTime(row.ready_at) : "")));
       acceptBusyId = null;
       refresh();
     }).catch(function (e) {
+      o.status = prevStatus;
+      o.ready_at = prevReady;
+      o.accepted_at = prevAccepted;
       acceptBusyId = null;
       setAcceptBusy(btn, false);
       toast(errMsg(e), true);
@@ -1119,11 +1129,15 @@
   function fill(id, html, emptyText) {
     var el = $(id);
     if (!el) return;
+    var next = html || (emptyText ? '<div class="empty">' + emptyText + "</div>" : "");
+    if (el._paintedHtml === next) return;
     var pane = el.closest ? el.closest(".pane") : null;
     var top = pane ? pane.scrollTop : 0;
-    el.innerHTML = html || (emptyText ? '<div class="empty">' + emptyText + "</div>" : "");
+    el.innerHTML = next;
+    el._paintedHtml = next;
     if (pane) pane.scrollTop = top;
   }
+  var paintedFilterHtml = null, paintedBoardHtml = null;
   function paintFilters(counts) {
     var bar = $("order-filters");
     if (!bar) return;
@@ -1135,17 +1149,23 @@
       { id: "accepted", label: "Accepted", n: counts.accepted },
       { id: "bookings", label: "Bookings", n: counts.bookings }
     ];
-    bar.innerHTML = pills.map(function (p) {
+    var html = pills.map(function (p) {
       return '<button type="button" class="filter-pill' + (filt === p.id ? " is-on" : "") +
         '" data-filter="' + p.id + '">' + esc(p.label) +
         ' <span class="filter-count">' + p.n + "</span></button>";
     }).join("");
+    if (paintedFilterHtml === html) return;
+    paintedFilterHtml = html;
+    bar.innerHTML = html;
   }
   function paintBoard(html) {
     var el = $("orders-board");
     if (!el) return;
+    html = html || "";
+    if (paintedBoardHtml === html) return;
     var top = el.scrollTop;
-    el.innerHTML = html || "";
+    el.innerHTML = html;
+    paintedBoardHtml = html;
     el.scrollTop = top;
   }
 
@@ -1247,6 +1267,111 @@
       detailEl.innerHTML = findOrder(state.detail) ? orderDetail(d) : bookingDetail(d);
     }
     if (detailEl.parentNode) detailEl.parentNode.scrollTop = 0;
+  }
+
+  function listIsOnScreen() {
+    return state.tab === "current" && !state.detail && !state.changingTime && !state.editing;
+  }
+  function paintBoardLists() {
+    if (!state.loadedOnce) return;
+    var nw = newOrders(), pb = pendingBookings();
+    var prog = progressOrders(), booked = upcomingBookings();
+    paintFilters({
+      all: nw.length + prog.length + pb.length + booked.length,
+      new: nw.length,
+      accepted: prog.length,
+      bookings: pb.length + booked.length
+    });
+    var filt = state.orderFilter || "all";
+    if (filt === "ready") filt = "accepted";
+    function foodDueMs(o) {
+      var d = orderDueAt(o);
+      return d ? d.getTime() : 0;
+    }
+    function bookDueMs(b) {
+      var d = bookingDateTime(b);
+      if (d && !isNaN(d.getTime())) return d.getTime();
+      return b.created_at ? new Date(b.created_at).getTime() : 0;
+    }
+    var cards = [];
+    if (filt === "all" || filt === "new") {
+      nw.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 0 }); });
+    }
+    if (filt === "all" || filt === "accepted") {
+      prog.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
+    }
+    if (filt === "all" || filt === "bookings") {
+      pb.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });
+      booked.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });
+    }
+    cards.sort(function (a, b) {
+      if (a.k !== b.k) return a.k - b.k;
+      return a.t - b.t;
+    });
+    paintBoard(cards.map(function (x) { return x.h; }).join(""));
+    var empty = $("orders-empty");
+    if (empty) {
+      empty.hidden = !!cards.length;
+      empty.textContent = state.loadedOnce && !cards.length ? "No orders." : "";
+    }
+  }
+  function patchTimeAdjust(o) {
+    var root = $("order-detail");
+    if (!root || !root.querySelector(".time-adj-screen")) {
+      paintedDetailKey = null;
+      paintDetail(o, root);
+      return;
+    }
+    var when = currentDue(o);
+    var mins = when ? Math.max(0, Math.round((when.getTime() - Date.now()) / 60000)) : 0;
+    var clock = when ? fmtTime(when) : "";
+    var timeEl = root.querySelector(".time-adj-time");
+    var atEl = root.querySelector(".time-adj-at");
+    var earlier = root.querySelector('[data-act="due-adjust"][data-mins="-5"]');
+    var acceptBtn = root.querySelector('[data-act="accept-time"]');
+    if (timeEl) timeEl.textContent = mins + " min";
+    if (atEl) atEl.textContent = clock ? ("at " + clock) : "";
+    if (earlier) earlier.disabled = !!atDueFloor(o);
+    if (acceptBtn && clock) {
+      var label = "Accept, ready at " + clock;
+      acceptBtn.textContent = label;
+      acceptBtn.setAttribute("aria-label", label);
+    }
+    paintedDetailKey = detailPaintKey(o);
+  }
+  function patchVisibleTimes() {
+    if (listIsOnScreen()) {
+      var board = $("orders-board");
+      if (board) {
+        board.querySelectorAll(".ue-card").forEach(function (card) {
+          var btn = card.querySelector(".ue-card-body[data-id]");
+          if (!btn) return;
+          var o = findOrder(btn.getAttribute("data-id"));
+          if (!o) return;
+          var due = card.querySelector(".ue-card-due");
+          if (!due) return;
+          var html = glanceDueHtml(o);
+          if (due.innerHTML !== html) due.innerHTML = html;
+        });
+      }
+    } else if (state.changingTime) {
+      var ch = findOrder(state.detail);
+      if (ch) patchTimeAdjust(ch);
+    } else if (state.detail && !state.editing) {
+      var d = findOrder(state.detail);
+      if (d && !isAsapDue(d)) {
+        var label = document.querySelector("#order-detail .due-hero-line");
+        if (label) {
+          var rem = dueMinsFromNow(d);
+          var when = currentDue(d);
+          if (when) {
+            var line = "Ready at " + fmtTime(when) + " · " + (rem < 1 ? "now" : "in " + rem + " min");
+            if (label.textContent !== line) label.textContent = line;
+          }
+        }
+      }
+    }
+    if (state.tab === "settings" && !state.detail) renderSettings();
   }
 
   var histLock = false;
@@ -1403,47 +1528,6 @@
 
   function render() {
     var nw = newOrders(), pb = pendingBookings();
-    if (state.loadedOnce) {
-      var prog = progressOrders(), booked = upcomingBookings();
-      paintFilters({
-        all: nw.length + prog.length + pb.length + booked.length,
-        new: nw.length,
-        accepted: prog.length,
-        bookings: pb.length + booked.length
-      });
-      var filt = state.orderFilter || "all";
-      if (filt === "ready") filt = "accepted";
-      function foodDueMs(o) {
-        var d = orderDueAt(o);
-        return d ? d.getTime() : 0;
-      }
-      function bookDueMs(b) {
-        var d = bookingDateTime(b);
-        if (d && !isNaN(d.getTime())) return d.getTime();
-        return b.created_at ? new Date(b.created_at).getTime() : 0;
-      }
-      var cards = [];
-      if (filt === "all" || filt === "new") {
-        nw.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 0 }); });
-      }
-      if (filt === "all" || filt === "accepted") {
-        prog.forEach(function (o) { cards.push({ t: foodDueMs(o), h: glanceOrderCard(o), k: 1 }); });
-      }
-      if (filt === "all" || filt === "bookings") {
-        pb.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });
-        booked.forEach(function (b) { cards.push({ t: bookDueMs(b), h: glanceBookingCard(b), k: 2 }); });
-      }
-      cards.sort(function (a, b) {
-        if (a.k !== b.k) return a.k - b.k;
-        return a.t - b.t;
-      });
-      paintBoard(cards.map(function (x) { return x.h; }).join(""));
-      var empty = $("orders-empty");
-      if (empty) {
-        empty.hidden = !!cards.length;
-        empty.textContent = state.loadedOnce && !cards.length ? "No orders." : "";
-      }
-    }
     var n = nw.length + pb.length;
     document.title = (n ? "(" + n + ") " : "") + "Café Turquoise Orders";
 
@@ -1502,6 +1586,7 @@
       listEl.hidden = false;
       detailEl.hidden = true;
       detailEl.innerHTML = "";
+      if (state.tab === "current") paintBoardLists();
       restoreListScroll();
     }
     renderPages();
@@ -1512,12 +1597,13 @@
 
   function renderPages() {
     var more = $("due-more");
-    if (more) more.hidden = !(state.tab === "history" && state.dueHasMore);
-    if (state.tab === "history") {
+    var onHist = state.tab === "history" && !state.detail && !state.changingTime && !state.editing;
+    if (more) more.hidden = !(onHist && state.dueHasMore);
+    if (onHist) {
       fill("list-due", dueList().map(dueCard).join(""), "No recent orders.");
     }
-    if (state.tab === "menu") renderMenu();
-    if (state.tab === "settings") renderSettings();
+    if (state.tab === "menu" && !state.detail) renderMenu();
+    if (state.tab === "settings" && !state.detail) renderSettings();
     paintChrome();
   }
   function renderSettings() {
@@ -1888,19 +1974,29 @@
   function collectOrder(o) {
     if (!o || collectBusyId) return;
     collectBusyId = o.id;
-    sb.rpc("collect_order", { p_order_id: o.id }).then(function (r) {
-      if (r.error) throw r.error;
-      toast((o.customer_name || "Order") + " picked up");
+    var prevStatus = o.status;
+    o.status = "collected";
+    o.updated_at = new Date().toISOString();
+    state.orders = state.orders.filter(function (x) { return x.id !== o.id; });
+    state.dueCollected = [o].concat(state.dueCollected.filter(function (x) { return x.id !== o.id; }));
+    if (state.detail && String(state.detail) === String(o.id)) {
       state.detail = null;
       state.timeFrom = null;
-      var copy = {};
-      Object.keys(o).forEach(function (k) { copy[k] = o[k]; });
-      copy.status = "collected";
-      copy.updated_at = new Date().toISOString();
-      state.dueCollected = [copy].concat(state.dueCollected.filter(function (x) { return x.id !== o.id; }));
+    }
+    paintedBoardHtml = null;
+    render();
+    toast((o.customer_name || "Order") + " picked up");
+    sb.rpc("collect_order", { p_order_id: o.id }).then(function (r) {
+      if (r.error) throw r.error;
       collectBusyId = null;
       refresh();
-    }).catch(function (e) { collectBusyId = null; toast(errMsg(e), true); });
+    }).catch(function (e) {
+      o.status = prevStatus;
+      if (!state.orders.some(function (x) { return x.id === o.id; })) state.orders.push(o);
+      collectBusyId = null;
+      toast(errMsg(e), true);
+      refresh();
+    });
   }
 
   // ---------- actions ----------
@@ -1999,6 +2095,7 @@
       if (next > hi) next = hi;
       state.pendingDue = next;
       state.pendingDueId = o.id;
+      if (state.changingTime) { patchTimeAdjust(o); return; }
       return render();
     }
     if (act === "edit" && (o = findOrder(id))) {
@@ -2069,8 +2166,6 @@
     }
     if (act === "order-note") { state.editing.notes = e.target.value; state.editing.dirty = true; }
   });
-  window.addEventListener("resize", function () { if (state.started) render(); });
-
   // ---------- auth + start ----------
   function isStaff(session) {
     return !!(session && session.user && session.user.app_metadata && session.user.app_metadata.role === "staff");
@@ -2223,7 +2318,7 @@
     refresh();
     pollTimer = setInterval(function () { refresh(); }, POLL_MS);
   }
-  function tick() { setConn(); if (state.started && state.loadedOnce) render(); }
+  function tick() { setConn(); if (state.started && state.loadedOnce) patchVisibleTimes(); }
 
   function onAppVisible() { refreshAuth(false); }
   document.addEventListener("visibilitychange", function () {
