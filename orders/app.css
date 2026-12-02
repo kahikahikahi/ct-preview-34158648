@@ -17,6 +17,7 @@
   --accent: #0f6e6e;
 }
 *, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); }
 html, body {
   margin: 0;
   width: 100%;

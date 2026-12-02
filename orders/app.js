@@ -2383,4 +2383,20 @@
     if (stored) { onSession(stored); scheduleAuthRetry(); }
     else onSession(null);
   });
+  /* Keep the page itself from ever sitting scrolled (JS only, no layout changes). */
+  (function windowHome() {
+    try { history.scrollRestoration = "manual"; } catch (e0) {}
+    function home() {
+      try { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); } catch (e1) {}
+    }
+    function homeSoon() { home(); requestAnimationFrame(home); setTimeout(home, 120); }
+    window.addEventListener("scroll", home, { passive: true });
+    window.addEventListener("popstate", homeSoon);
+    window.addEventListener("pageshow", homeSoon);
+    window.addEventListener("load", homeSoon);
+    window.addEventListener("orientationchange", homeSoon);
+    document.addEventListener("focusout", function () { setTimeout(home, 50); setTimeout(home, 300); });
+    document.addEventListener("click", function () { requestAnimationFrame(home); }, true);
+    homeSoon();
+  })();
 })();
