@@ -147,7 +147,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
 
   function paymentOptions() {
     return {
-      layout: { type: "accordion", defaultCollapsed: false, radios: "never", spacedAccordionItems: false },
+      layout: { type: "accordion", defaultCollapsed: false, radios: true, spacedAccordionItems: true },
       wallets: { applePay: "auto", googlePay: "auto" }
     };
   }
@@ -304,7 +304,19 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
         },
         ".Input:focus": { boxShadow: "none" },
         ".Tab": { border: "0", boxShadow: "none", borderRadius: "0" },
-        ".AccordionItem": { border: "0", boxShadow: "none", borderRadius: "0" },
+        ".AccordionItem": {
+          border: "1px solid " + (dark ? "#3a3a3a" : "#d4d4d4"),
+          boxShadow: "none",
+          borderRadius: "0",
+          backgroundColor: dark ? "#000000" : "#ffffff",
+          padding: "16px"
+        },
+        ".AccordionItem--selected": {
+          border: "2px solid " + (dark ? "#eaeaea" : "#000000"),
+          boxShadow: "none",
+          backgroundColor: dark ? "#000000" : "#ffffff",
+          fontWeight: "500"
+        },
         ".Tab--selected": { boxShadow: "none", backgroundColor: dark ? "#1a1a1a" : "#f3f3f3" },
         ".Block": { boxShadow: "none", border: "0" },
         ".Label": { fontWeight: "400" }
