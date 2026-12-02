@@ -218,7 +218,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     express.on("loaderror", function () { dropExpress(w); });
     express.mount("#ct-pay-express");
     w.express = express;
-    w.expressTimer = setTimeout(function () { if (!w.walletsOn) dropExpress(w); }, 8000);
+    w.expressTimer = setTimeout(function () { if (!w.walletsOn) dropExpress(w); }, 25000);
     return express;
   }
 
