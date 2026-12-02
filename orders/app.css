@@ -26,6 +26,9 @@ html, body {
   max-height: 100dvh;
   overflow: hidden;
   overflow-x: hidden;
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: none;
 }
 body {
   background: var(--page); color: var(--ink);
@@ -60,7 +63,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 
 .screen { min-height: 100%; }
 .center, #screen-login, #screen-denied { background: var(--bg); }
-.center { display: flex; align-items: center; justify-content: center; padding: 24px; padding-top: calc(24px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); min-height: 100%; min-height: 100dvh; max-height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+.center { display: flex; align-items: center; justify-content: center; padding: 24px; padding-top: calc(24px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); min-height: 100%; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none; text-align: center; }
 
 /* Buttons: Ready / Picked up / Send / Log in = solid black; Cancel = quiet outline. */
 .btn {
@@ -100,12 +103,12 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .denied { font-size: 22px; text-align: center; margin: 8px 0; }
 
 /* App layout. Centred column on desktop; two-pane when a detail is open on a wide screen. */
-.app { display: flex; flex-direction: column; height: 100%; height: 100dvh; max-height: 100dvh; overflow: hidden; background: var(--bg); }
+.app { display: flex; flex-direction: column; height: 100%; max-height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); }
 .topbar {
   display: flex; align-items: center; gap: 4px;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); border-bottom: 1px solid var(--line);
   flex: none; background: var(--bg);
-  position: sticky; top: 0; z-index: 5;
+  position: relative; top: 0; z-index: 5;
   min-height: calc(56px + env(safe-area-inset-top, 0px)); height: calc(56px + env(safe-area-inset-top, 0px));
 }
 .page-title {
@@ -214,7 +217,7 @@ button.settings-head:active, button.detail-head:active {
 }
 
 .panes { flex: 1; min-height: 0; background: var(--bg); }
-.pane { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0; }
+.pane { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none; padding: 0; }
 #pane-current { display: flex; flex-direction: column; overflow: hidden; }
 #orders-list {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
