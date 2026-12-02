@@ -2383,6 +2383,88 @@
     if (stored) { onSession(stored); scheduleAuthRetry(); }
     else onSession(null);
   });
+  function armPullToRefresh() {
+    function attach(scroller, slot, reload) {
+      if (!scroller || !slot) return;
+      var startY = 0, startX = 0, tracking = false, pulling = false, busy = false, pull = 0;
+      function home() {
+        try { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); } catch (e) {}
+      }
+      function setPull(px, snap, armed, spinning) {
+        pull = Math.max(0, px);
+        slot.classList.toggle("is-snap", !!snap);
+        slot.classList.toggle("is-show", pull > 20);
+        slot.classList.toggle("is-armed", !!armed);
+        slot.classList.toggle("is-busy", !!spinning);
+        slot.style.height = (pull ? Math.round(pull) + "px" : "0");
+      }
+      function snapBack() {
+        busy = false;
+        setPull(0, true, false, false);
+        setTimeout(function () { slot.classList.remove("is-snap"); }, 300);
+        home();
+      }
+      scroller.addEventListener("touchstart", function (e) {
+        if (busy || !e.touches || e.touches.length !== 1) return;
+        if (scroller.scrollTop > 0) { tracking = false; return; }
+        tracking = true;
+        pulling = false;
+        pull = 0;
+        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX;
+      }, { passive: true });
+      scroller.addEventListener("touchmove", function (e) {
+        if (!tracking || busy || !e.touches || e.touches.length !== 1) return;
+        var dy = e.touches[0].clientY - startY;
+        var dx = e.touches[0].clientX - startX;
+        if (!pulling) {
+          if (dy < 10) return;
+          if (Math.abs(dx) > dy) { tracking = false; return; }
+          if (scroller.scrollTop > 0) { tracking = false; return; }
+          pulling = true;
+        }
+        e.preventDefault();
+        home();
+        var vis = Math.min(120, dy * 0.5);
+        setPull(vis, false, vis >= 70, false);
+      }, { passive: false });
+      function endPull() {
+        if (!tracking && !pulling) return;
+        tracking = false;
+        if (!pulling) return;
+        pulling = false;
+        home();
+        if (pull >= 70) {
+          busy = true;
+          setPull(56, true, false, true);
+          Promise.resolve(reload()).catch(function () {}).then(snapBack);
+        } else {
+          snapBack();
+        }
+      }
+      scroller.addEventListener("touchend", endPull);
+      scroller.addEventListener("touchcancel", endPull);
+    }
+    function slotFor(host, id, before) {
+      var slot = $(id);
+      if (!slot) {
+        slot = document.createElement("div");
+        slot.className = "ptr-slot";
+        slot.id = id;
+        slot.setAttribute("aria-hidden", "true");
+        slot.innerHTML = '<span class="ptr-spin"></span>';
+        if (before && before.parentNode === host) host.insertBefore(slot, before);
+        else host.insertBefore(slot, host.firstChild);
+      }
+      return slot;
+    }
+    var list = $("orders-list"), board = $("orders-board");
+    if (board) attach(board, slotFor(list || board.parentNode, "ptr-board", board), function () { return refresh(); });
+    var hist = $("pane-history");
+    if (hist) attach(hist, slotFor(hist, "ptr-history", hist.querySelector(".wrap")), function () { return loadDue(false); });
+  }
+  armPullToRefresh();
+
   /* Keep the page itself from ever sitting scrolled (JS only, no layout changes). */
   (function windowHome() {
     try { history.scrollRestoration = "manual"; } catch (e0) {}
