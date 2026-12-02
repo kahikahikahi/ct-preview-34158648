@@ -2137,3 +2137,8 @@ html body .bk-panel .bk-field select {
 .op-step-confirm .op-layout{grid-template-columns:minmax(0,1fr);max-width:640px;margin-left:auto;margin-right:auto}
 .op-step-confirm .op-cart-card{position:static!important;max-height:none!important;overflow:visible!important}
 .op-step-confirm .op-scroll{padding-bottom:32px!important}
+
+/* Pay online: the card form is its own scroll area, so a swipe moves the form (not the page behind) */
+html body .op.op-step-pay #ct-pay{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:120px;scrollbar-width:none}
+html body .op.op-step-pay #ct-pay::-webkit-scrollbar{display:none}
+html.ct-scroll-lock,html.ct-scroll-lock body{overscroll-behavior:none}

@@ -72,6 +72,84 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     warmupFunctions();
   }
 
+  /* Card form warmed up while the customer is still on checkout with Pay online chosen
+     (Stripe deferred-intent mode). It is mounted hidden, then shown the moment they tap
+     Place order, so the card fields are already there instead of loading for seconds. */
+  var warm = null;
+  var LOADING = "Loading the card form\u2026";
+
+  function cartCents() {
+    var b = document.getElementById("op-place");
+    var m = b && /\$\s*([\d,]+(?:\.\d{1,2})?)/.exec(b.textContent || "");
+    var c = m ? Math.round(parseFloat(m[1].replace(/,/g, "")) * 100) : 0;
+    return c >= 50 ? c : 0;
+  }
+
+  function payOnlineChosen() {
+    var r = document.querySelector('input[name="op-pay"][value="online"]');
+    return !!(r && r.checked);
+  }
+
+  function warmCard(amount) {
+    var pk = (typeof CT_STRIPE_PK === "string" && CT_STRIPE_PK.indexOf("pk_") === 0) ? CT_STRIPE_PK.trim() : "";
+    amount = amount || cartCents();
+    if (!pk || !amount) return null;
+    if (warm) {
+      if (warm.amount !== amount && warm.elements) {
+        warm.amount = amount;
+        try { warm.elements.update({ amount: amount }); } catch (e) {}
+      }
+      return warm;
+    }
+    var w = { pk: pk, amount: amount, stripe: null, elements: null, element: null, ready: false, failed: false, onReady: [] };
+    warm = w;
+    loadStripeJs().then(function () {
+      if (warm !== w) return;
+      var box = ensurePanel();
+      if (!visible) box.hidden = true;
+      w.stripe = window.Stripe(pk);
+      w.elements = w.stripe.elements({
+        mode: "payment",
+        amount: w.amount,
+        currency: "nzd",
+        appearance: appearance(),
+        locale: "en"
+      });
+      w.element = w.elements.create("payment", paymentOptions());
+      w.element.on("ready", function () {
+        w.ready = true;
+        var q = w.onReady; w.onReady = [];
+        q.forEach(function (f) { try { f(); } catch (e) {} });
+      });
+      w.element.on("loaderror", function () {
+        w.failed = true;
+        if (warm === w) dropWarm();
+      });
+      w.element.mount("#ct-pay-element");
+    }).catch(function () { if (warm === w) warm = null; });
+    return w;
+  }
+
+  function dropWarm() {
+    var w = warm;
+    warm = null;
+    if (w && w.element) { try { w.element.unmount(); } catch (e) {} try { w.element.destroy(); } catch (e2) {} }
+  }
+
+  function maybeWarm() {
+    if (visible) return;
+    var op = document.querySelector(".op");
+    if (!op || !op.classList.contains("op-open")) return;
+    if (payOnlineChosen()) warmCard();
+  }
+
+  function paymentOptions() {
+    return {
+      layout: { type: "accordion", defaultCollapsed: false, radios: "never", spacedAccordionItems: false },
+      wallets: { applePay: "auto", googlePay: "auto" }
+    };
+  }
+
   function appearance() {
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     return {
@@ -109,6 +187,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
   }
 
   function teardown() {
+    dropWarm();
     unbindPayBack();
     unbindPayBack = function () {};
     if (mounted && mounted.element && mounted.element.unmount) {
@@ -267,7 +346,11 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     setPayWhen();
     var btn = document.getElementById("ct-pay-btn");
     if (btn) { btn.disabled = true; if (!btn.textContent) btn.textContent = "Pay"; }
-    setMsg("");
+    var w = warmCard();
+    setMsg(w && w.ready ? "" : LOADING);
+    if (w && !w.ready) w.onReady.push(function () { if (visible === sess) setMsg(""); });
+    var box2 = document.getElementById("ct-pay");
+    if (box2) box2.scrollTop = 0;
     bindPayBack(sess);
     return sess;
   }
@@ -275,6 +358,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
   function returnToOrder() {
     if (typeof window.CT_API === "object") window.CT_API.orderBusy = false;
     teardown();
+    setTimeout(maybeWarm, 0);
   }
 
   function goBack(sess, fromPop) {
@@ -378,29 +462,42 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
             if (scroll) scroll.hidden = true;
             box.hidden = false;
 
-            var stripe = window.Stripe(usePk);
-            var elements = stripe.elements({
-              clientSecret: j.client_secret,
-              appearance: appearance(),
-              locale: "en"
-            });
-            var paymentElement = elements.create("payment", {
-              layout: { type: "accordion", defaultCollapsed: false, radios: "never", spacedAccordionItems: false },
-              wallets: { applePay: "auto", googlePay: "auto" }
-            });
-            paymentElement.mount("#ct-pay-element");
+            var amount = j.amount != null ? j.amount : opts.total_cents;
+            var w = warm;
+            var useWarm = !!(w && !w.failed && w.pk === usePk && w.stripe && w.elements && w.element);
+            if (!useWarm && w && w.pk !== usePk) dropWarm();
+            var stripe, elements, paymentElement, isReady;
+            if (useWarm) {
+              stripe = w.stripe; elements = w.elements; paymentElement = w.element;
+              if (w.amount !== amount) { w.amount = amount; try { elements.update({ amount: amount }); } catch (e) {} }
+            } else {
+              dropWarm();
+              stripe = window.Stripe(usePk);
+              elements = stripe.elements({
+                clientSecret: j.client_secret,
+                appearance: appearance(),
+                locale: "en"
+              });
+              paymentElement = elements.create("payment", paymentOptions());
+              paymentElement.mount("#ct-pay-element");
+            }
 
             var btn = document.getElementById("ct-pay-btn");
-            var amount = j.amount != null ? j.amount : opts.total_cents;
             if (btn) {
               btn.textContent = "Pay " + money(amount);
               btn.disabled = true;
             }
-            setMsg("");
-            paymentElement.on("ready", function () {
-              if (sess.abandoned) return;
+            function onReady() {
+              if (sess.abandoned || visible !== sess) return;
+              setMsg("");
               if (btn) btn.disabled = false;
-            });
+            }
+            if (useWarm && w.ready) onReady();
+            else {
+              setMsg(LOADING);
+              if (useWarm) w.onReady.push(onReady);
+              else paymentElement.on("ready", onReady);
+            }
 
             function finishOk() {
               teardown();
@@ -414,11 +511,22 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
               setMsg("");
               var base = typeof opts.return_base === "string" ? opts.return_base : new URL(".", location.href.split("#")[0]).href;
               var returnUrl = new URL("order/", base).href;
-              stripe.confirmPayment({
-                elements: elements,
-                confirmParams: { return_url: returnUrl },
-                redirect: "if_required"
-              }).then(function (result) {
+              var go = useWarm
+                ? elements.submit().then(function (sub) {
+                    if (sub && sub.error) return { error: sub.error };
+                    return stripe.confirmPayment({
+                      elements: elements,
+                      clientSecret: j.client_secret,
+                      confirmParams: { return_url: returnUrl },
+                      redirect: "if_required"
+                    });
+                  })
+                : stripe.confirmPayment({
+                    elements: elements,
+                    confirmParams: { return_url: returnUrl },
+                    redirect: "if_required"
+                  });
+              go.then(function (result) {
                 if (result.error) {
                   sess.busy = false;
                   btn.disabled = false;
@@ -457,11 +565,19 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
       if (document.visibilityState === "hidden") onPageHide();
     });
     window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("change", function (e) {
+      var t = e.target;
+      if (t && t.name === "op-pay") setTimeout(maybeWarm, 0);
+    }, true);
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest && e.target.closest("#op-checkout, #op-viewCart, #op-when-edit, .op-stepper button, .op-remove");
+      if (t) setTimeout(maybeWarm, 50);
+    }, true);
     function watchOverlay() {
       var op = document.querySelector(".op");
       if (!op) return false;
       function maybe() {
-        if (op.classList.contains("op-open")) prefetchPay();
+        if (op.classList.contains("op-open")) { prefetchPay(); maybeWarm(); }
       }
       maybe();
       if (typeof MutationObserver === "function") {
