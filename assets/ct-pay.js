@@ -163,7 +163,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
         klarna: "never"
       },
       paymentMethodOrder: ["applePay", "googlePay"],
-      layout: { maxColumns: 1, maxRows: 2, overflow: "never" },
+      layout: { maxColumns: 1, overflow: "never" },
       buttonType: { applePay: "plain", googlePay: "pay" },
       buttonTheme: isDark() ? { applePay: "white", googlePay: "white" } : { applePay: "black", googlePay: "black" },
       buttonHeight: 48
