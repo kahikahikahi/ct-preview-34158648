@@ -2045,7 +2045,7 @@
       return setTab(t.dataset.nav);
     }
     if (t.id === "due-more") return loadDue(true);
-    if (t.id === "test-print-btn" || t.dataset.act === "test-print") return testPrint();
+    if (t.id === "test-print-btn") return testPrint();
     if (t.id === "test-sound-btn") return testSound();
     if (t.id === "pause-30-btn") return pauseThirty();
     if (t.id === "stop-btn") {
