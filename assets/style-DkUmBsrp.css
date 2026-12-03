@@ -2152,3 +2152,31 @@ html.ct-scroll-lock,html.ct-scroll-lock body{overscroll-behavior:none}
    wallet is known yet) they sit on screen at full size but invisible and untouchable, not display:none. */
 #ct-pay.ct-warm{position:absolute;left:0;right:0;top:0;height:100%;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}
 #ct-pay-wallets.ct-off{position:absolute;left:20px;right:20px;top:24px;height:56px;overflow:hidden;opacity:0;pointer-events:none;margin:0}
+
+
+/* v207: pickup time is the main thing on the thank-you page; Your order on the home page */
+.op-confirm{text-align:center}
+.op-live-list{text-align:center;margin:0;padding:0}
+.op-live-item{padding:8px 0 16px;border-top:0}
+.op-live-item+.op-live-item{margin-top:24px;padding-top:24px;border-top:1px solid var(--op-line,#e6e6e6)}
+.op-ready{font-size:32px;font-weight:400;line-height:1.2;margin:0 0 16px;padding:0;letter-spacing:0}
+.op-live-ref,.op-live-thanks,.op-live-from,.op-live-status,.op-live-items,.op-live-total,.op-live-notes{
+  font-size:15px;font-weight:400;line-height:1.4;margin:0 0 6px;padding:0
+}
+.op-live-ref{font-weight:400}
+.op-confirm .op-receipt-note{font-size:15px;font-weight:400;margin:8px 0 0}
+.s-your-order{display:flex;justify-content:center;align-items:center;width:100%;margin:8px 0 16px}
+html body .s-info>.s-your-order{order:-2}
+html body .s-your-btn,html body .s-info .s-your-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:48px;min-width:200px;padding:12px 24px;
+  font-family:inherit;font-size:16px;font-weight:400;line-height:1.2;letter-spacing:0;
+  border:0;border-radius:0;background:#000;color:#fff;-webkit-text-fill-color:#fff;
+  text-decoration:none;box-shadow:none;cursor:pointer
+}
+@media (prefers-color-scheme: dark){
+  .op-live-item+.op-live-item{border-top-color:#2a2a2a}
+  html body .s-your-btn,html body .s-info .s-your-btn{
+    background:#eaeaea;color:#000;-webkit-text-fill-color:#000
+  }
+}
