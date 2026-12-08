@@ -1892,3 +1892,21 @@ html body .s-live-bar-go{
     border-bottom-color:#2a2a2a
   }
 }
+
+/* v211: item popup on narrow/phone screens (full-screen width) uses a back arrow at the top left instead of the X */
+html body .op-mback .op-m-back{display:none}
+@media (max-width: 820px),(max-width: 960px) and (hover: none){
+  html body .op-mback .op-modal-head > .op-close{display:none!important}
+  html body .op-mback .op-m-back{
+    display:grid;place-items:center start;flex:0 0 auto;
+    width:48px;height:48px;min-width:48px;min-height:48px;
+    margin:-8px 4px -8px -12px;padding:0 0 0 12px;
+    border:0;border-radius:0;background:none;box-shadow:none;cursor:pointer;
+    color:inherit;-webkit-tap-highlight-color:transparent
+  }
+  html body .op-mback .op-m-back::before{
+    content:"";display:block;width:22px;height:22px;background-color:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12H3'/%3E%3Cpath d='M9 5L2 12L9 19'/%3E%3C/svg%3E") no-repeat center / contain;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12H3'/%3E%3Cpath d='M9 5L2 12L9 19'/%3E%3C/svg%3E") no-repeat center / contain
+  }
+}
