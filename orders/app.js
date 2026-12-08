@@ -962,13 +962,18 @@
     if (o && o.status === "new" && isAsapOrder(o)) return new Date(earliestDue(o));
     return orderDueAt(o);
   }
+  // Order-page heading: "11:15 (+66 min)", "11:15 (now)", "11:15 (-5 min)". Clock time without am/pm.
+  function fmtClock12(d) {
+    return fmtTime(d).replace(/\s*[ap]m$/i, "");
+  }
+  function dueHeroLine(when, rem) {
+    return fmtClock12(when) + " " + (rem > 0 ? "(+" + rem + " min)" : rem < 0 ? "(" + rem + " min)" : "(now)");
+  }
   function dueHero(o) {
     var when = currentDue(o);
     if (!when) return "";
     var rem = dueMinsFromNow(o);
-    var minsPart = rem > 0 ? "in " + rem + " min" : rem < 0 ? (-rem) + " min late" : "now";
-    return '<div class="due-hero"><div class="due-hero-line">Ready at ' +
-      esc(fmtTime(when)) + " · " + esc(minsPart) + "</div></div>";
+    return '<div class="due-hero"><div class="due-hero-line">' + esc(dueHeroLine(when, rem)) + "</div></div>";
   }
   function slimCustomer(o) {
     var html = '<div class="incoming-cust"><div class="incoming-type">' + esc(fulfillShort(o)) + "</div>";
@@ -1244,7 +1249,7 @@
     if (!state.changingTime && !state.editing && d && findOrder(d.id)) {
       var rem = dueMinsFromNow(d);
       var when = currentDue(d);
-      if (when) line = "Ready at " + fmtTime(when) + " · " + (rem > 0 ? "in " + rem + " min" : rem < 0 ? (-rem) + " min late" : "now");
+      if (when) line = dueHeroLine(when, rem);
     }
     if (paintedDetailKey === key) {
       var label = detailEl.querySelector(".due-hero-line");
@@ -1356,7 +1361,7 @@
           var rem = dueMinsFromNow(d);
           var when = currentDue(d);
           if (when) {
-            var line = "Ready at " + fmtTime(when) + " · " + (rem > 0 ? "in " + rem + " min" : rem < 0 ? (-rem) + " min late" : "now");
+            var line = dueHeroLine(when, rem);
             if (label.textContent !== line) label.textContent = line;
           }
         }

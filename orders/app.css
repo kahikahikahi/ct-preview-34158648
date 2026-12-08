@@ -1366,3 +1366,17 @@ body,
   .ue-name, .ue-card .glance-due, .ue-items { color: #eaeaea; }
 
 }
+
+/* v241: taller Accept and Change time buttons on the order board tickets and the opened order page */
+.orders-board .ue-card-actions button[data-act="accept"],
+.orders-board .ue-card-actions button[data-act="change-time"],
+#list-due .ue-card-actions button[data-act="accept"],
+#list-due .ue-card-actions button[data-act="change-time"] {
+  height: 70px;
+  min-height: 70px;
+}
+.detail-actions button[data-act="accept"],
+.detail-actions button[data-act="change-time"] {
+  height: 80px;
+  min-height: 80px;
+}
