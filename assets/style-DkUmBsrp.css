@@ -1886,14 +1886,6 @@ html body .s-live-bar-go{
   position:absolute;right:16px;top:50%;transform:translateY(-50%);
   font-weight:400;font-size:18px;line-height:1;pointer-events:none
 }
-html body .s-live-bar-space{
-  visibility:hidden;pointer-events:none;
-  box-sizing:border-box;width:100%;
-  min-height:calc(52px + env(safe-area-inset-top,0px));
-  padding:12px 40px;padding-top:max(12px, env(safe-area-inset-top,0px));
-  font-family:inherit;font-size:16px;font-weight:400;line-height:1.25;letter-spacing:0;
-  text-align:center
-}
 @media (prefers-color-scheme: dark){
   html body .s-live-bar{
     background:#000000;color:#eaeaea;-webkit-text-fill-color:#eaeaea;
