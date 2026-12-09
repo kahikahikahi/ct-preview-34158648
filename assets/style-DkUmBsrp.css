@@ -1910,3 +1910,19 @@ html body .op-mback .op-m-back{display:none}
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12H3'/%3E%3Cpath d='M9 5L2 12L9 19'/%3E%3C/svg%3E") no-repeat center / contain
   }
 }
+
+/* v213: phone/narrow checkout reads top to bottom: summary, totals, details, pickup time, payment, then Place order last.
+   The summary column holds the Place order button, so on narrow screens the two columns are flattened and their parts reordered. */
+@media (max-width: 820px){
+  html body .op .op-co-sum,html body .op .op-co-main{display:contents}
+  html body .op .op-co-head{order:0}
+  html body .op .op-co-sum>h3{order:1}
+  html body .op .op-co-sum>.op-cart-box{order:2}
+  html body .op .op-co-sum>.op-totals{order:3}
+  html body .op .op-co-main>.op-co-sec{order:4}
+  html body .op .op-pickup{order:5}
+  html body .op .op-pay{order:6}
+  html body .op .op-co-sum>.op-closed-note{order:7}
+  html body .op .op-co-sum>#op-place{order:8}
+  html body .op .op-co-sum>.op-form-msg{order:9}
+}
