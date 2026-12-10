@@ -2310,7 +2310,12 @@
     subscribe();
     refreshAuth(false);
     refresh();
-    pollTimer = setInterval(function () { refresh(); }, POLL_MS);
+    // Fallback poll only: realtime already refreshes on every change. Skip it while the tab is hidden or
+    // when realtime is live and a refresh succeeded within the last 55s (so the live poll is about every 60s).
+    pollTimer = setInterval(function () {
+      if (state.live && (document.hidden || Date.now() - state.lastOk < 55000)) return;
+      refresh();
+    }, POLL_MS);
   }
   function tick() { setConn(); if (state.started && state.loadedOnce) patchVisibleTimes(); }
 
