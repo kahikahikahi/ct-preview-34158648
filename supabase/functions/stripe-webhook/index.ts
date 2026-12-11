@@ -21,10 +21,18 @@ function serviceKey(): string {
   return "";
 }
 
+// This Stripe account is shared with the cafe's other online ordering system, whose
+// events reach this endpoint too. Its order_id values are plain numbers, not our UUIDs.
+// Only treat an id as ours when it is a UUID; anything else is not our order, so we
+// acknowledge it with a 200 instead of failing (a failing update made Stripe retry and
+// eventually disable the endpoint).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function ourOrderId(v: string | null | undefined): string | null {
+  return v && UUID_RE.test(v) ? v : null;
+}
+
 function orderIdFrom(session: Stripe.Checkout.Session): string | null {
-  const fromMeta = session.metadata?.order_id;
-  if (fromMeta) return fromMeta;
-  return session.client_reference_id || null;
+  return ourOrderId(session.metadata?.order_id) || ourOrderId(session.client_reference_id);
 }
 
 Deno.serve(async (req) => {
@@ -63,14 +71,19 @@ Deno.serve(async (req) => {
 
     if (event.type === "payment_intent.succeeded") {
       const pi = event.data.object as Stripe.PaymentIntent;
-      let orderId = pi.metadata?.order_id || null;
-      if (!orderId && pi.id) {
+      let orderId = ourOrderId(pi.metadata?.order_id);
+      // Only look up by payment_ref when the payment carries no order_id of any kind;
+      // a payment from the other ordering system is not ours.
+      if (!orderId && !pi.metadata?.order_id && pi.id) {
         const { data } = await supabase.from("orders").select("id").eq("payment_ref", pi.id).maybeSingle();
         orderId = data?.id || null;
       }
       if (!orderId) return new Response("ok", { status: 200 });
       const error = await markPaid(orderId, pi.id);
-      if (error) return new Response("Update failed", { status: 500 });
+      if (error) {
+        console.error("stripe-webhook markPaid failed", event.id, error.code, error.message);
+        return new Response("Update failed", { status: 500 });
+      }
     } else if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
       const orderId = orderIdFrom(session);
@@ -80,7 +93,10 @@ Deno.serve(async (req) => {
         return new Response("ok", { status: 200 });
       }
       const error = await markPaid(orderId, session.id);
-      if (error) return new Response("Update failed", { status: 500 });
+      if (error) {
+        console.error("stripe-webhook markPaid failed", event.id, error.code, error.message);
+        return new Response("Update failed", { status: 500 });
+      }
     } else if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
       const session = event.data.object as Stripe.Checkout.Session;
       const orderId = orderIdFrom(session);
@@ -90,9 +106,13 @@ Deno.serve(async (req) => {
         .update({ payment_status: "failed" })
         .eq("id", orderId)
         .eq("payment_status", "unpaid");
-      if (error) return new Response("Update failed", { status: 500 });
+      if (error) {
+        console.error("stripe-webhook mark failed error", event.id, error.code, error.message);
+        return new Response("Update failed", { status: 500 });
+      }
     }
-  } catch {
+  } catch (e) {
+    console.error("stripe-webhook handler error", event.id, e instanceof Error ? e.message : "unknown");
     return new Response("Handler error", { status: 500 });
   }
 
