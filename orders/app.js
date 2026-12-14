@@ -793,7 +793,7 @@
     var mins = Math.round((when.getTime() - Date.now()) / 60000);
     if (mins > 0) return { text: "(+" + mins + " min)", late: false };
     if (mins < 0) return { text: "(" + (-mins) + " min late)", late: true };
-    return { text: "(due now)", late: false };
+    return { text: "(+0 min)", late: false };
   }
   function glanceDueHtml(o) {
     var remain = glanceRemain(o);
@@ -880,7 +880,7 @@
     var m = bMins(o);
     var rem = m > 0 ? '<span class="bc-remain"><span class="bc-rn">' + esc(bSpan(m)) + '</span><span class="bc-rt"> to go</span></span>'
       : m < 0 ? '<span class="bc-remain is-late"><span class="bc-rn">' + esc(bSpan(m)) + '</span><span class="bc-rt"> late</span></span>'
-      : '<span class="bc-remain is-now"><span class="bc-rn">Due now</span></span>';
+      : '<span class="bc-remain"><span class="bc-rn">0 min</span><span class="bc-rt"> to go</span></span>';
     return '<span class="bc-clock">' + esc(glanceWhen(when)) + "</span>" + rem;
   }
   function bItems(o) {
