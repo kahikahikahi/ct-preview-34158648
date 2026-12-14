@@ -909,8 +909,7 @@
     var isNew = o.status === "new";
     var chips = '<span class="bc-chip bc-status">' + esc(isNew ? "New order" : cardStatusLabel(o)) + "</span>";
     if (isNew) {
-      chips += '<span class="bc-chip bc-kind">' + esc(fulfillShort(o)) + "</span>" +
-        (isAsapOrder(o) ? '<span class="bc-chip bc-asked is-asap">ASAP</span>' : '<span class="bc-chip bc-asked">For ' + esc(glanceWhen(new Date(o.pickup_at))) + "</span>");
+      chips += (isAsapOrder(o) ? '<span class="bc-chip bc-asked is-asap">ASAP</span>' : '<span class="bc-chip bc-asked">For ' + esc(glanceWhen(new Date(o.pickup_at))) + "</span>");
     }
     var right = bPayChip(o) + (isNew ? '<span class="bc-total">' + esc(money(o.total_cents)) + "</span>" : "");
     var acts = cardActions(o);
