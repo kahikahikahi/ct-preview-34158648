@@ -142,7 +142,9 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     if (visible) return;
     var op = document.querySelector(".op");
     if (!op || !op.classList.contains("op-open")) return;
-    if (payOnlineChosen()) warmCard();
+    /* Start the card form and the Apple Pay / Google Pay check as soon as checkout is open,
+       not only once Pay online is chosen, so the wallet buttons are ready sooner. */
+    if (payOnlineChosen() || document.getElementById("op-place")) warmCard();
   }
 
   function paymentOptions() {
@@ -745,6 +747,13 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
       var t = e.target && e.target.closest && e.target.closest("#op-checkout, #op-viewCart, #op-when-edit, .op-stepper button, .op-remove");
       if (t) setTimeout(maybeWarm, 50);
     }, true);
+    if (typeof MutationObserver === "function") {
+      var warmTick = null;
+      new MutationObserver(function () {
+        if (warmTick) return;
+        warmTick = setTimeout(function () { warmTick = null; maybeWarm(); }, 50);
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    }
     function watchOverlay() {
       var op = document.querySelector(".op");
       if (!op) return false;

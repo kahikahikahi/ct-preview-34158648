@@ -157,11 +157,8 @@
     el.addEventListener("input", function (ev) { ctApplyPhoneMask(el, ev); }, true);
   }
   function ctWatchPhoneFields() {
-    var ids = ["op-phone", "bk-phone"];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (el) ctAttachPhoneMask(el);
-    }
+    /* Auto spacing of the phone fields is switched off: the field keeps exactly what the
+       customer types. Validation still works on the raw value (ctParsePhone ignores spaces). */
   }
   root.ctAttachPhoneMask = ctAttachPhoneMask;
   if (typeof document !== "undefined") {
