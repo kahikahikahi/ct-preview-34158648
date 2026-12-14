@@ -1380,3 +1380,142 @@ body,
   height: 80px;
   min-height: 80px;
 }
+
+/* ===== v244: board cards, deep teal design (Option B) ===== */
+
+/* ===== Mock-up v2: board cards, shared structure (local only) ===== */
+.orders-board { gap: 16px; padding: 8px 16px 24px; background: var(--board); }
+.bc { flex: none; width: 100%; display: flex; flex-direction: column; border-radius: 24px; background: var(--card); color: var(--bc-ink);
+  border: 1px solid var(--cardline); box-shadow: var(--shadow); overflow: hidden; font-variant-numeric: tabular-nums; }
+.bc-body { display: flex; flex-direction: column; gap: 16px; width: 100%; padding: 24px; margin: 0; border: 0; border-radius: 0;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; appearance: none; -webkit-tap-highlight-color: transparent; }
+.bc-body:hover, .bc-body:active { background: transparent; color: inherit; }
+.bc-chips { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; }
+.bc-chips-l, .bc-chips-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bc-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 16px; font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; }
+.bc-ico { width: 16px; height: 16px; flex: none; }
+.bc-ico-dot { width: 12px; height: 12px; }
+.bc-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; width: 100%; }
+.bc-who { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.bc-name { font-size: 28px; font-weight: 700; line-height: 32px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-items { list-style: none; margin: 0; padding: 0; font-size: 20px; line-height: 28px; }
+.bc-items li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-q { font-weight: 700; margin-right: 4px; }
+.bc-more { color: var(--bc-mute); }
+.bc-note { font-size: 18px; line-height: 24px; font-weight: 500; }
+.bc-note-l { font-weight: 700; margin-right: 8px; text-transform: uppercase; font-size: 14px; letter-spacing: .06em; }
+.bc-when { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+.bc-clock { font-weight: 700; white-space: nowrap; letter-spacing: -.01em; }
+.bc-remain { white-space: nowrap; }
+.bc-total { font-size: 24px; font-weight: 700; line-height: 32px; }
+.bc-actions { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0 24px 24px; }
+.bc-actions .ue-btn { flex: 1 1 0; width: auto; min-width: 0; max-width: 304px; height: 72px; min-height: 72px; padding: 0 16px;
+  border-radius: 16px; font-size: 20px; font-weight: 600; letter-spacing: .005em; box-shadow: none; }
+/* compact cards: accepted, done, bookings */
+.bc-prog, .bc-done, .bc-book { flex-direction: row; align-items: center; border-radius: 20px; }
+.bc-prog .bc-body, .bc-done .bc-body, .bc-book .bc-body { flex: 1; min-width: 0; width: auto; gap: 12px; padding: 16px 24px; }
+.bc-prog .bc-name, .bc-done .bc-name, .bc-book .bc-name { font-size: 22px; line-height: 28px; }
+.bc-prog .bc-clock, .bc-done .bc-clock, .bc-book .bc-clock { font-size: 22px; line-height: 28px; }
+.bc-prog .bc-when, .bc-done .bc-when, .bc-book .bc-when { flex-direction: row; align-items: baseline; gap: 8px; }
+.bc-prog .bc-main, .bc-done .bc-main, .bc-book .bc-main { align-items: baseline; }
+.bc-prog .bc-remain, .bc-done .bc-remain { font-size: 16px; font-weight: 500; }
+.bc-prog .bc-actions, .bc-done .bc-actions, .bc-book .bc-actions { flex: none; padding: 0 24px 0 0; }
+.bc-prog .bc-actions .ue-btn, .bc-done .bc-actions .ue-btn, .bc-book .bc-actions .ue-btn { flex: none; width: 152px; height: 64px; min-height: 64px; font-size: 18px; }
+.bc-chip.is-late, .bc-remain.is-late { }
+@media (max-width: 639px) {
+  .orders-board { padding: 8px 12px 24px; gap: 12px; }
+  .bc-body { padding: 16px; gap: 12px; }
+  .bc-main { flex-direction: column; gap: 12px; }
+  .bc-when { align-items: flex-start; }
+  .bc-actions { padding: 0 16px 16px; gap: 12px; }
+  .bc-prog, .bc-done, .bc-book { flex-direction: column; align-items: stretch; }
+  .bc-prog .bc-body, .bc-done .bc-body, .bc-book .bc-body { padding: 16px 16px 12px; }
+  .bc-prog .bc-actions, .bc-done .bc-actions, .bc-book .bc-actions { padding: 0 16px 16px; }
+  .bc-prog .bc-actions .ue-btn, .bc-done .bc-actions .ue-btn, .bc-book .bc-actions .ue-btn { flex: 1 1 0; width: auto; max-width: none; }
+}
+.bc-new .bc-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 639px) {
+  .bc-chips, .bc-chips-l, .bc-chips-r { flex-wrap: wrap; }
+  .bc-chips-r { margin-left: auto; }
+  .bc-new .bc-clock { font-size: 40px; line-height: 44px; }
+  .bc-actions .ue-btn { font-size: 18px !important; }
+}
+
+/* ===== Option B: Deep teal ticket. New orders are solid deep teal with a saffron countdown. ===== */
+:root {
+  --board: #F5F2EB; --card: #FFFFFF; --cardline: #E4DFD3; --bc-ink: #0E2F2F; --bc-mute: #607272;
+  --shadow: 0 1px 2px rgba(40, 30, 0, .05), 0 4px 12px rgba(40, 30, 0, .05);
+  --deep: #0A4B4B; --saffron: #FFC247; --saffron-ink: #3A2700; --teal: #0F6E6E; --teal-ink: #0A5656;
+}
+.bc-new { background: var(--deep); color: #fff; border-color: transparent; --bc-mute: #A9CCCC; box-shadow: 0 8px 20px rgba(10, 75, 75, .22); }
+.bc-new .bc-body { gap: 24px; padding: 24px 24px 24px; }
+.bc-new .bc-main { flex-direction: column; gap: 16px; }
+.bc-new .bc-when { order: -1; width: 100%; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 16px; }
+.bc-new .bc-remain { order: -1; display: inline-flex; align-items: baseline; gap: 8px; color: var(--saffron); }
+.bc-new .bc-rn { font-size: 72px; line-height: 72px; font-weight: 700; letter-spacing: -.03em; }
+.bc-new .bc-rt { font-size: 22px; font-weight: 500; color: #CFE5E5; }
+.bc-new .bc-remain.is-late { color: #FF9F93; }
+.bc-new .bc-clock { font-size: 28px; line-height: 32px; font-weight: 700; color: #fff; }
+.bc-new .bc-name { font-size: 32px; line-height: 36px; }
+.bc-new .bc-items { color: #E6F1F1; }
+.bc-new .bc-more { color: #A9CCCC; }
+.bc-new .bc-note { color: var(--saffron); }
+.bc-new .bc-total { font-size: 28px; color: #fff; }
+.bc-new .bc-chip { background: #2B6767; color: #fff; }
+.bc-new .bc-status { background: var(--saffron); color: var(--saffron-ink); text-transform: uppercase; font-size: 13px; letter-spacing: .08em; font-weight: 700; }
+.bc-new .bc-asked { background: transparent; box-shadow: inset 0 0 0 2px #fff; color: #fff; }
+.bc-new .bc-asked.is-asap { background: #fff; color: var(--deep); box-shadow: none; letter-spacing: .08em; }
+.bc-new .bc-pay.is-unpaid { background: #fff; color: #B42318; }
+.bc-new .bc-pay.is-paid { background: #CDEFDA; color: #0F5A33; }
+.bc-new .bc-actions .ue-btn-ghost { background: transparent; color: #fff; border: 2px solid #fff; }
+.bc-new .bc-actions .ue-btn-accept { background: var(--saffron); color: var(--saffron-ink); border: 0; }
+.bc-new .bc-actions .ue-btn-accept:active { background: #F2B12A; }
+.bc-new .bc-actions .ue-btn-ghost:active { background: #1B6060; color: #fff; }
+.bc-new .bc-actions .ue-btn { font-size: 22px; font-weight: 700; }
+.bc-chip { background: #EEF1EE; color: #2B4A4A; }
+.bc-status { background: #DAEFEC; color: var(--teal-ink); text-transform: uppercase; font-size: 13px; letter-spacing: .08em; font-weight: 700; }
+.bc-done .bc-status { background: #ECE9E1; color: #5A5648; }
+.bc-book .bc-status { background: #E8EAF3; color: #34426B; }
+.bc-book.is-pending .bc-status { background: var(--saffron); color: var(--saffron-ink); }
+.bc-pay.is-unpaid { background: #FDE7E4; color: #B42318; }
+.bc-pay.is-paid { background: #DFF2E6; color: #17703A; }
+.bc-prog .bc-remain { color: var(--bc-mute); }
+.bc-prog .bc-remain.is-late { color: #B42318; font-weight: 600; }
+.bc-actions .ue-btn-ghost { background: #fff; color: var(--teal-ink); border: 2px solid var(--teal); }
+.bc-actions .ue-btn-accept, .bc-actions .ue-btn-ready { background: var(--teal); color: #fff; border: 0; }
+@media (prefers-color-scheme: dark) {
+  :root { --board: #000; --card: #0F1414; --cardline: #222C2C; --bc-ink: #EEF4F4; --bc-mute: #93A8A8; --shadow: none; --deep: #0C4444; --teal: #1AA39B; --teal-ink: #8FDDD7; }
+  .bc-new { box-shadow: none; }
+  .bc-chip { background: #1E2929; color: #C2D6D6; }
+  .bc-new .bc-chip { background: #2B6767; color: #fff; }
+  .bc-status { background: #12302F; color: #8FDDD7; }
+  .bc-done .bc-status { background: #222A2A; color: #A5B7B7; }
+  .bc-book .bc-status { background: #1B2538; color: #AFC4EA; }
+  .bc-new .bc-status, .bc-book.is-pending .bc-status { background: var(--saffron); color: var(--saffron-ink); }
+  .bc-pay.is-unpaid { background: #3A1816; color: #FF9A92; }
+  .bc-pay.is-paid { background: #12301F; color: #7ADBA2; }
+  .bc-new .bc-pay.is-unpaid { background: #fff; color: #B42318; }
+  .bc-new .bc-pay.is-paid { background: #CDEFDA; color: #0F5A33; }
+  .bc-prog .bc-remain.is-late { color: #FF9A92; }
+  .bc-actions .ue-btn-ghost { background: transparent; color: #8FDDD7; border-color: #1AA39B; }
+  .bc-actions .ue-btn-accept, .bc-actions .ue-btn-ready { background: #11807B; color: #fff; }
+  .bc-new .bc-actions .ue-btn-ghost { background: transparent; color: #fff; border-color: #fff; }
+  .bc-new .bc-actions .ue-btn-accept { background: var(--saffron); color: var(--saffron-ink); }
+}
+@media (max-width: 639px) {
+  .bc-new .bc-when { flex-wrap: wrap; row-gap: 8px; }
+  .bc-new .bc-rn { font-size: 52px; line-height: 56px; }
+  .bc-new .bc-clock { font-size: 24px; line-height: 28px; }
+  .bc-new .bc-body { gap: 16px; }
+}
+
+/* v244: new-order buttons keep the Option B colours, in the shape of variant 3: a smaller Change time beside a wide Accept, both 72px tall, centred */
+.bc-new .bc-actions { gap: 16px; justify-content: center; }
+.bc-new .bc-actions .ue-btn-ghost { flex: 0 0 224px; max-width: 224px; min-width: 0; }
+.bc-new .bc-actions .ue-btn-accept { flex: 1 1 0; max-width: 432px; min-width: 0; }
+@media (max-width: 639px) {
+  .bc-new .bc-actions .ue-btn-ghost { flex: 0 0 140px; max-width: 140px; }
+}
+/* v244: history list uses the same cards */
+#list-due .bc { flex: none; }
+#list-due { gap: 16px; }

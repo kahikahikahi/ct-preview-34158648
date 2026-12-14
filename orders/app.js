@@ -862,19 +862,66 @@
     }
     return "";
   }
+  // ===== Mock-up v2: board cards =====
+  var B_CHECK = '<svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var B_DOT = '<svg class="bc-ico bc-ico-dot" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>';
+  function bMins(o) {
+    var when = orderDueAt(o);
+    return when ? Math.round((when.getTime() - Date.now()) / 60000) : null;
+  }
+  function bSpan(m) {
+    m = Math.abs(m);
+    if (m >= 60) { var h = Math.floor(m / 60), r = m % 60; return h + " h" + (r ? " " + r + " min" : ""); }
+    return m + " min";
+  }
+  function bWhen(o) {
+    var when = orderDueAt(o);
+    if (!when) return "";
+    var m = bMins(o);
+    var rem = m > 0 ? '<span class="bc-remain"><span class="bc-rn">' + esc(bSpan(m)) + '</span><span class="bc-rt"> to go</span></span>'
+      : m < 0 ? '<span class="bc-remain is-late"><span class="bc-rn">' + esc(bSpan(m)) + '</span><span class="bc-rt"> late</span></span>'
+      : '<span class="bc-remain is-now"><span class="bc-rn">Due now</span></span>';
+    return '<span class="bc-clock">' + esc(glanceWhen(when)) + "</span>" + rem;
+  }
+  function bItems(o) {
+    var items = (o.order_items || []).slice().sort(function (a, b) { return a.id - b.id; });
+    if (!items.length) return "";
+    var shown = items.slice(0, 3);
+    var html = '<ul class="bc-items">' + shown.map(function (it) {
+      return "<li><span class=\"bc-q\">" + (Number(it.qty) || 1) + " ×</span> " + esc(it.name) + "</li>";
+    }).join("");
+    if (items.length > 3) html += '<li class="bc-more">+ ' + (items.length - 3) + " more</li>";
+    return html + "</ul>";
+  }
+  function bNotes(o) {
+    var n = [];
+    if (o.notes) n.push(o.notes);
+    (o.order_items || []).forEach(function (it) { if (it.note) n.push(it.name + ": " + it.note); });
+    return n.length ? '<div class="bc-note"><span class="bc-note-l">Note</span> ' + esc(n.join(" · ")) + "</div>" : "";
+  }
+  function bPayChip(o) {
+    var unpaid = isUnpaidCounter(o) || isUnpaidOnline(o);
+    if (unpaid) return '<span class="bc-chip bc-pay is-unpaid">' + B_DOT + "Not paid</span>";
+    return '<span class="bc-chip bc-pay is-paid">' + B_CHECK + (o.payment_method === "online" ? "Paid online" : "Paid") + "</span>";
+  }
   function glanceOrderCard(o) {
     var kind = cardKind(o);
-    var unpaid = isUnpaidCounter(o) || isUnpaidOnline(o);
-    var html = '<article class="ue-card is-' + kind + '">' +
-      '<button type="button" class="ue-card-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
-      '<div class="ue-card-top"><div class="ue-card-id"><span class="ue-status">' + esc(cardStatusLabel(o)) + "</span>" +
-      '<span class="ue-name">' + esc(o.customer_name) + "</span></div>" +
-      cardDueBlock(o) + "</div>" +
-      '<div class="ue-meta' + (unpaid ? " is-unpaid" : "") + '">' + cardMetaLine(o) + "</div>" +
+    var isNew = o.status === "new";
+    var chips = '<span class="bc-chip bc-status">' + esc(isNew ? "New order" : cardStatusLabel(o)) + "</span>";
+    if (isNew) {
+      chips += '<span class="bc-chip bc-kind">' + esc(fulfillShort(o)) + "</span>" +
+        (isAsapOrder(o) ? '<span class="bc-chip bc-asked is-asap">ASAP</span>' : '<span class="bc-chip bc-asked">For ' + esc(glanceWhen(new Date(o.pickup_at))) + "</span>");
+    }
+    var right = bPayChip(o) + (isNew ? '<span class="bc-total">' + esc(money(o.total_cents)) + "</span>" : "");
+    var acts = cardActions(o);
+    return '<article class="bc bc-' + (kind === "prep" ? "prog" : kind) + '">' +
+      '<button type="button" class="bc-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +
+      '<span class="bc-chips"><span class="bc-chips-l">' + chips + '</span><span class="bc-chips-r">' + right + "</span></span>" +
+      '<span class="bc-main"><span class="bc-who"><span class="bc-name">' + esc(o.customer_name) + "</span>" +
+      (isNew ? bItems(o) + bNotes(o) : "") + '</span><span class="bc-when">' + bWhen(o) + "</span></span>" +
       "</button>" +
-      cardActions(o) +
+      (acts ? acts.replace('class="ue-card-actions"', 'class="bc-actions"') : "") +
       "</article>";
-    return html;
   }
   function glanceBookingCard(b) {
     var isNew = b.status === "pending";
@@ -883,18 +930,15 @@
     var st = bookingStatus(b);
     var actions = "";
     if (isNew) {
-      actions = '<div class="ue-card-actions">' +
+      actions = '<div class="bc-actions">' +
         '<button type="button" class="ue-btn ue-btn-ghost" data-act="bk-decline" data-id="' + b.id + '">Decline</button>' +
         '<button type="button" class="ue-btn ue-btn-accept" data-act="bk-accept" data-id="' + b.id + '">Accept</button></div>';
     }
-    return '<article class="ue-card is-book">' +
-      '<button type="button" class="ue-card-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
-      '<div class="ue-card-top"><div class="ue-card-id"><span class="ue-status">' + esc(st.text) + "</span>" +
-      '<span class="ue-name">' + esc(b.name) + "</span></div>" +
-      '<div class="ue-card-due"><span class="glance-due">' + esc(when) + "</span></div></div>" +
-      '<div class="ue-meta">Booking · ' + esc(ppl) + "</div></button>" +
-      actions +
-      "</article>";
+    return '<article class="bc bc-book' + (isNew ? " is-pending" : "") + '">' +
+      '<button type="button" class="bc-body" data-act="expand" data-id="' + b.id + '" aria-label="' + esc(b.name || "Booking") + '">' +
+      '<span class="bc-chips"><span class="bc-chips-l"><span class="bc-chip bc-status">' + esc(st.text) + '</span><span class="bc-chip bc-kind">Booking</span></span><span class="bc-chips-r"><span class="bc-chip bc-kind">' + esc(ppl) + "</span></span></span>" +
+      '<span class="bc-main"><span class="bc-who"><span class="bc-name">' + esc(b.name) + '</span></span><span class="bc-when"><span class="bc-clock">' + esc(when) + "</span></span></span>" +
+      "</button>" + actions + "</article>";
   }
 
   function dueCard(o) {
@@ -1339,14 +1383,14 @@
     if (listIsOnScreen()) {
       var board = $("orders-board");
       if (board) {
-        board.querySelectorAll(".ue-card").forEach(function (card) {
-          var btn = card.querySelector(".ue-card-body[data-id]");
+        board.querySelectorAll(".bc").forEach(function (card) {
+          var btn = card.querySelector(".bc-body[data-id]");
           if (!btn) return;
           var o = findOrder(btn.getAttribute("data-id"));
           if (!o) return;
-          var due = card.querySelector(".ue-card-due");
+          var due = card.querySelector(".bc-when");
           if (!due) return;
-          var html = glanceDueHtml(o);
+          var html = bWhen(o);
           if (due.innerHTML !== html) due.innerHTML = html;
         });
       }
