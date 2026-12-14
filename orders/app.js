@@ -1009,7 +1009,7 @@
   function incomingActions(o) {
     var html = '<div class="ue-card-actions detail-btns incoming-acts">' +
       '<button type="button" class="ue-btn ue-btn-ghost" data-act="change-time" data-id="' + o.id + '">Change time</button>';
-    var showAccept = !isUnpaidOnline(o) && (!isAsapOrder(o) || state.timeSet);
+    var showAccept = !isUnpaidOnline(o);
     if (showAccept) html += '<button type="button" class="ue-btn ue-btn-accept" data-act="accept" data-id="' + o.id + '" aria-label="Accept">Accept</button>';
     return html + "</div>";
   }
