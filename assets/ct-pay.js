@@ -116,6 +116,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
         locale: "en"
       });
       w.element = w.elements.create("payment", paymentOptions());
+      bindCardCollapse(w.element);
       w.element.on("ready", function () {
         w.ready = true;
         var q = w.onReady; w.onReady = [];
@@ -145,6 +146,57 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
     /* Start the card form and the Apple Pay / Google Pay check as soon as checkout is open,
        not only once Pay online is chosen, so the wallet buttons are ready sooner. */
     if (payOnlineChosen() || document.getElementById("op-place")) warmCard();
+  }
+
+
+  /* Tapping the open Card option again collapses it. The Card header lives inside Stripe's iframe,
+     so while Card is open a transparent button sits over that header row; tapping it calls
+     Stripe's supported paymentElement.collapse(). It is removed as soon as Card is not open,
+     so opening Card, and Afterpay / Klarna, work as before. */
+  var cardCollapseEl = null;
+  function cardHeaderBox(host) {
+    var f = host.querySelector("iframe");
+    if (!f) return null;
+    var hr = host.getBoundingClientRect(), fr = f.getBoundingClientRect();
+    if (!fr.width || !fr.height) return null;
+    return { left: fr.left - hr.left + 5, top: fr.top - hr.top + 5, width: fr.width - 10, height: 55 };
+  }
+  function hideCardCollapse() {
+    if (cardCollapseEl) cardCollapseEl.hidden = true;
+  }
+  function showCardCollapse(element) {
+    var host = document.getElementById("ct-pay-element");
+    if (!host) return;
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    if (!cardCollapseEl || cardCollapseEl.parentNode !== host) {
+      cardCollapseEl = document.createElement("button");
+      cardCollapseEl.type = "button";
+      cardCollapseEl.id = "ct-card-collapse";
+      cardCollapseEl.setAttribute("aria-label", "Close Card");
+      cardCollapseEl.style.cssText = "position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent;";
+      host.appendChild(cardCollapseEl);
+    }
+    cardCollapseEl.onclick = function (ev) {
+      ev.preventDefault();
+      hideCardCollapse();
+      try { element.collapse(); } catch (e) {}
+    };
+    var box = cardHeaderBox(host);
+    if (!box) { hideCardCollapse(); return; }
+    cardCollapseEl.style.left = box.left + "px";
+    cardCollapseEl.style.top = box.top + "px";
+    cardCollapseEl.style.width = box.width + "px";
+    cardCollapseEl.style.height = box.height + "px";
+    cardCollapseEl.hidden = false;
+  }
+  function bindCardCollapse(element) {
+    if (!element || element._ctCardCollapse || typeof element.collapse !== "function") return;
+    element._ctCardCollapse = true;
+    element.on("change", function (ev) {
+      var open = !!(ev && ev.collapsed === false && ev.value && ev.value.type === "card");
+      if (open) showCardCollapse(element); else hideCardCollapse();
+    });
+    element.on("destroy", hideCardCollapse);
   }
 
   function paymentOptions() {
@@ -327,6 +379,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
   }
 
   function teardown() {
+    hideCardCollapse();
     dropWarm();
     unbindPayBack();
     unbindPayBack = function () {};
@@ -634,6 +687,7 @@ var CT_STRIPE_PK = "pk_live_51P14WlCzKeA25VnVlD0CAoAsiytPUXtCqtQsViyCmAZodQmF9Z4
                 locale: "en"
               });
               paymentElement = elements.create("payment", paymentOptions());
+              bindCardCollapse(paymentElement);
               paymentElement.mount("#ct-pay-element");
             }
 
