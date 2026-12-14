@@ -1510,7 +1510,7 @@ body,
 }
 
 /* v244: new-order buttons keep the Option B colours, in the shape of variant 3: a smaller Change time beside a wide Accept, both 72px tall, centred */
-.bc-new .bc-actions { gap: 16px; justify-content: center; }
+.bc-new .bc-actions { gap: 16px; justify-content: flex-end; }
 .bc-new .bc-actions .ue-btn-ghost { flex: 0 0 224px; max-width: 224px; min-width: 0; }
 .bc-new .bc-actions .ue-btn-accept { flex: 1 1 0; max-width: 432px; min-width: 0; }
 @media (max-width: 639px) {
