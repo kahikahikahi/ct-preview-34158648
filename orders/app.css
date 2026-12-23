@@ -1519,3 +1519,5 @@ body,
 /* v244: history list uses the same cards */
 #list-due .bc { flex: none; }
 #list-due { gap: 16px; }
+/* v248: accepted and history order cards show the total beside the payment pill, sized to the compact card */
+.bc-prog .bc-total, .bc-done .bc-total { font-size: 22px; line-height: 32px; }

@@ -911,7 +911,7 @@
     if (isNew) {
       chips += (isAsapOrder(o) ? '<span class="bc-chip bc-asked is-asap">ASAP</span>' : '<span class="bc-chip bc-asked">For ' + esc(glanceWhen(new Date(o.pickup_at))) + "</span>");
     }
-    var right = bPayChip(o) + (isNew ? '<span class="bc-total">' + esc(money(o.total_cents)) + "</span>" : "");
+    var right = bPayChip(o) + '<span class="bc-total">' + esc(money(o.total_cents)) + "</span>";
     var acts = cardActions(o);
     return '<article class="bc bc-' + (kind === "prep" ? "prog" : kind) + '">' +
       '<button type="button" class="bc-body" data-act="expand" data-id="' + o.id + '" aria-label="' + esc(o.customer_name || "Order") + '">' +

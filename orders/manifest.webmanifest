@@ -1,7 +1,7 @@
 {
   "name": "Café Turquoise Orders",
   "short_name": "Turquoise Orders",
-  "start_url": "./?v=247",
+  "start_url": "./?v=248",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
