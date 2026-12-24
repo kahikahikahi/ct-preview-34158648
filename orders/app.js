@@ -64,6 +64,7 @@
     seenBookings: loadSeen(),
     editing: null,
     changingTime: false,
+    incoming: null,
     timeFrom: null,
     timeSet: false,
     pendingDue: null,
@@ -276,6 +277,7 @@
     return PAGE_TITLE[state.tab] || "Orders";
   }
   function subTitle() {
+    if (isIncomingOpen()) return "New order";
     if (state.changingTime) return "Change time";
     if (state.editing) return "Edit order";
     if (state.detail) {
@@ -285,6 +287,7 @@
     return "";
   }
   function needsBack() {
+    if (isIncomingOpen()) return true;
     if (state.changingTime || state.editing) return true;
     if (state.detail) return true;
     return false;
@@ -322,6 +325,7 @@
     state.editing = null;
     state.timeFrom = null;
     clearIncomingState();
+    state.incoming = null;
     paintedDetailKey = null;
     showPanes();
     render();
@@ -1036,6 +1040,119 @@
     if (n > 300) n = 300;
     return n;
   }
+  // ===== v249: fullscreen incoming-order screen =====
+  var incSeen = {}, incDismissed = {}, incPrimed = false;
+  function incomingQueue() {
+    return newOrders().slice().sort(function (a, b) {
+      var ca = a.created_at ? new Date(a.created_at).getTime() : 0;
+      var cb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return ca - cb;
+    });
+  }
+  function isIncomingOpen() {
+    if (!state.incoming) return false;
+    var o = findOrder(state.incoming);
+    return !!(o && o.status === "new");
+  }
+  function openIncoming(id) {
+    var o = findOrder(id);
+    if (!o || o.status !== "new") return;
+    if (state.incoming && String(state.incoming) === String(id)) return;
+    state.incoming = o.id;
+    clearIncomingState();
+    state.pendingDue = defaultPendingDue(o);
+    state.pendingDueId = o.id;
+  }
+  // Staff left the incoming screen: don't pop these same orders again until a newer one arrives.
+  function dismissIncoming() {
+    incomingQueue().forEach(function (o) { incDismissed[o.id] = true; });
+    state.incoming = null;
+    clearIncomingState();
+  }
+  function syncIncoming() {
+    if (!state.started || !state.loadedOnce) return;
+    var q = incomingQueue();
+    var arrived = false;
+    q.forEach(function (o) {
+      if (!incSeen[o.id]) {
+        incSeen[o.id] = true;
+        if (incPrimed) arrived = true;
+      }
+    });
+    incPrimed = true;
+    if (arrived) incDismissed = {};
+    if (state.incoming) {
+      var cur = findOrder(state.incoming);
+      if (cur && cur.status === "new") return;
+      state.incoming = null; // accepted or declined elsewhere
+    }
+    for (var i = 0; i < q.length; i++) {
+      if (!incDismissed[q[i].id]) { openIncoming(q[i].id); return; }
+    }
+  }
+  function incTimeParts(o) {
+    var when = currentDue(o);
+    var mins = when ? Math.max(0, Math.round((when.getTime() - Date.now()) / 60000)) : 0;
+    var clock = when ? glanceWhen(when) : "";
+    if (isAsapOrder(o)) return { big: mins + " min", sub: clock ? "at " + clock : "", clock: clock };
+    return { big: clock, sub: "in " + mins + " min", clock: clock };
+  }
+  function incomingScreen(o) {
+    ensurePendingDue(o);
+    var q = incomingQueue();
+    var idx = -1;
+    q.forEach(function (x, i) { if (String(x.id) === String(o.id)) idx = i; });
+    var chips = '<span class="bc-chip bc-status">New order</span>' +
+      (isAsapOrder(o) ? '<span class="bc-chip bc-asked is-asap">ASAP</span>' : '<span class="bc-chip bc-asked">For ' + esc(glanceWhen(new Date(o.pickup_at))) + "</span>");
+    var count = q.length > 1 && idx >= 0 ? '<span class="inc-count">' + (idx + 1) + " of " + q.length + "</span>" : "";
+    var phone = o.phone ? '<a class="inc-phone" href="' + esc(telHref(o.phone)) + '">' + PHONE_ICON + "<span>" + esc(displayPhone(o.phone)) + "</span></a>" : "";
+    var tp = incTimeParts(o);
+    var floor = atDueFloor(o);
+    var left = '<section class="inc-left">' +
+      '<div class="inc-scroll">' +
+        '<div class="inc-chips"><span class="inc-chips-l">' + chips + '</span><span class="inc-chips-r">' + bPayChip(o) +
+          '<span class="inc-total">' + esc(money(o.total_cents)) + "</span>" + count + "</span></div>" +
+        '<div class="inc-who"><div class="inc-name">' + esc(o.customer_name || "Customer") + "</div>" + phone + "</div>" +
+        itemList(o) + noteHtml("Order note", o.notes) +
+      "</div></section>";
+    var right = '<section class="inc-right">' +
+      '<div class="inc-adjust">' +
+        '<div class="inc-asked">Customer asked for ' + esc(askedForLabel(o)) + "</div>" +
+        '<div class="inc-step" role="group" aria-label="Accept time">' +
+          '<button type="button" class="inc-btn" data-act="due-adjust" data-mins="-5" data-id="' + o.id + '"' + (floor ? " disabled" : "") + ' aria-label="5 minutes earlier">' + timeAdjIcon(false) + "</button>" +
+          '<div class="inc-time"><div class="inc-big">' + esc(tp.big) + '</div><div class="inc-sub">' + esc(tp.sub) + "</div></div>" +
+          '<button type="button" class="inc-btn" data-act="due-adjust" data-mins="5" data-id="' + o.id + '" aria-label="5 minutes later">' + timeAdjIcon(true) + "</button>" +
+        "</div>" +
+      "</div>" +
+      '<div class="inc-acts">' +
+        '<button type="button" class="inc-accept" data-act="accept-time" data-id="' + o.id + '">Accept</button>' +
+        '<button type="button" class="inc-decline" data-act="decline" data-id="' + o.id + '">Decline</button>' +
+      "</div></section>";
+    return '<div class="inc' + (isAsapOrder(o) ? " inc-asap" : " inc-later") + '" data-id="' + o.id + '">' + left + right + "</div>";
+  }
+  function patchIncoming(o) {
+    var root = $("order-detail");
+    var el = root && root.querySelector(".inc");
+    if (!el || String(el.getAttribute("data-id")) !== String(o.id)) { paintedIncomingKey = null; return; }
+    var tp = incTimeParts(o);
+    var big = el.querySelector(".inc-big"), sub = el.querySelector(".inc-sub");
+    var earlier = el.querySelector('[data-act="due-adjust"][data-mins="-5"]');
+    if (big && big.textContent !== tp.big) big.textContent = tp.big;
+    if (sub && sub.textContent !== tp.sub) sub.textContent = tp.sub;
+    if (earlier) earlier.disabled = !!atDueFloor(o);
+  }
+  var paintedIncomingKey = null;
+  function paintIncoming(o, detailEl) {
+    var key = [o.id, o.updated_at, o.notes, incomingQueue().length, incomingQueue().map(function (x) { return x.id; }).join(",")].join("|");
+    if (paintedIncomingKey === key && detailEl.querySelector(".inc")) { patchIncoming(o); return; }
+    var prev = detailEl.querySelector(".inc-scroll");
+    var top = prev && detailEl.querySelector(".inc") && String(detailEl.querySelector(".inc").getAttribute("data-id")) === String(o.id) ? prev.scrollTop : 0;
+    paintedIncomingKey = key;
+    detailEl.innerHTML = incomingScreen(o);
+    var sc = detailEl.querySelector(".inc-scroll");
+    if (sc && top) sc.scrollTop = top;
+  }
+
   function clearIncomingState() {
     state.changingTime = false;
     state.timeSet = false;
@@ -1108,6 +1225,7 @@
     o.accepted_at = new Date().toISOString();
     o.ready_at = mins > 0 ? new Date(Date.now() + mins * 60000).toISOString() : o.accepted_at;
     clearIncomingState();
+    if (state.incoming && String(state.incoming) === String(o.id)) state.incoming = null;
     state.detail = null;
     state.timeFrom = null;
     paintedBoardHtml = null;
@@ -1128,6 +1246,14 @@
       toast(errMsg(e), true);
       refresh();
     });
+  }
+  // Scheduled order left at the time the customer asked for: accept with that exact time (null minutes).
+  function incomingAcceptMinutes(o) {
+    if (!isAsapOrder(o) && o.pickup_at && state.pendingDue && state.pendingDueId === o.id) {
+      var asked = new Date(o.pickup_at).getTime();
+      if (Math.abs(state.pendingDue - asked) < 30000 && asked >= readyFloorMs()) return null;
+    }
+    return acceptMinutes(o);
   }
   function sendAccept(o, btn) {
     sendAcceptMins(o, acceptMinutes(o), btn);
@@ -1393,6 +1519,8 @@
           if (due.innerHTML !== html) due.innerHTML = html;
         });
       }
+    } else if (isIncomingOpen()) {
+      patchIncoming(findOrder(state.incoming));
     } else if (state.changingTime) {
       var ch = findOrder(state.detail);
       if (ch) patchTimeAdjust(ch);
@@ -1418,7 +1546,7 @@
   var pendingPops = 0;
   var listScroll = { current: 0, history: 0 };
   function viewSig() {
-    return [state.tab, state.detail || "", !!state.changingTime, !!state.editing].join("|");
+    return [state.tab, state.detail || "", !!state.changingTime, !!state.editing, state.incoming || ""].join("|");
   }
   var lastViewSig = null;
   function rememberView() {
@@ -1427,7 +1555,7 @@
   function viewDepth(sig) {
     var p = String(sig || "").split("|");
     if (p[3] === "true" || p[2] === "true") return 2;
-    if (p[1]) return 1;
+    if (p[1] || p[4]) return 1;
     return 0;
   }
   function saveListScroll() {
@@ -1495,6 +1623,18 @@
     try { history.replaceState({ ct: true, view: now }, ""); } catch (e) {}
   }
   function goBackInApp(fromButton) {
+    if (isIncomingOpen() && !state.changingTime && !state.editing) {
+      if (fromButton && histDepth > 0) {
+        try { history.back(); return; } catch (e) {}
+      }
+      dismissIncoming();
+      state.detail = null;
+      state.tab = "current";
+      paintedDetailKey = null;
+      render();
+      rememberView();
+      return;
+    }
     if (fromButton && histDepth > 0) {
       try { history.back(); return; } catch (e) {}
     }
@@ -1574,6 +1714,20 @@
     var d = state.detail ? (findOrder(state.detail) || findBooking(state.detail)) : null;
     if (state.detail && !d) { state.detail = null; state.editing = null; state.timeFrom = null; state.changingTime = false; }
     document.body.classList.remove("split");
+    syncIncoming();
+    if (isIncomingOpen()) {
+      var inc = findOrder(state.incoming);
+      state.tab = "current";
+      showPanes();
+      if (listEl) listEl.hidden = true;
+      if (detailEl) { detailEl.hidden = false; paintIncoming(inc, detailEl); }
+      renderPages();
+      setConn();
+      updateRinging();
+      pushAppView();
+      return;
+    }
+    state.incoming = null;
 
     if (state.editing) {
       var ed = findOrder(state.detail);
@@ -1621,6 +1775,7 @@
       paintDetail(d, detailEl);
     } else if (listEl && detailEl) {
       paintedDetailKey = null;
+      paintedIncomingKey = null;
       showPanes();
       listEl.hidden = false;
       detailEl.hidden = true;
@@ -1697,6 +1852,8 @@
   function setTab(tab) {
     if (PAGES.indexOf(tab) < 0) tab = "current";
     saveListScroll();
+    if (isIncomingOpen()) dismissIncoming();
+    else state.incoming = null;
     state.tab = tab;
     state.detail = null;
     state.detailFrom = null;
@@ -2107,6 +2264,9 @@
     }
     if (act === "change-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
+      state.detail = null;
+      openIncoming(o.id);
+      return render();
       var fromDetail = !!(state.detail && String(state.detail) === String(o.id) && !state.changingTime);
       state.timeFrom = fromDetail ? "detail" : "board";
       if (!fromDetail) saveListScroll();
@@ -2132,6 +2292,7 @@
       if (next > hi) next = hi;
       state.pendingDue = next;
       state.pendingDueId = o.id;
+      if (isIncomingOpen() && String(state.incoming) === String(o.id)) { patchIncoming(o); return; }
       if (state.changingTime) { patchTimeAdjust(o); return; }
       return render();
     }
@@ -2154,6 +2315,14 @@
       return;
     }
     if (act === "expand") {
+      var nx = findOrder(id);
+      if (nx && nx.status === "new") {
+        saveListScroll();
+        state.detail = null;
+        state.changingTime = false;
+        openIncoming(nx.id);
+        return render();
+      }
       saveListScroll();
       state.detailFrom = state.tab === "history" ? "history" : null;
       state.detail = id;
@@ -2170,6 +2339,7 @@
     if (act === "accept-time" && (o = findOrder(id))) {
       if (o.status !== "new") return;
       ensurePendingDue(o);
+      if (isIncomingOpen() && String(state.incoming) === String(o.id)) return sendAcceptMins(o, incomingAcceptMinutes(o), t);
       return sendAcceptMins(o, acceptMinutes(o), t);
     }
     if (act === "accept" && (o = findOrder(id))) {
@@ -2227,6 +2397,7 @@
   var pollTimer = null, clockTimer = null;
   function stopApp() {
     state.started = false;
+    incSeen = {}; incDismissed = {}; incPrimed = false; state.incoming = null;
     state.editing = null;
     closeNav();
     clearInterval(pollTimer); clearInterval(clockTimer); updateRinging();
