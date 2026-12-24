@@ -1583,13 +1583,15 @@ body,
   .inc-left { flex: 1 1 0; }
   .inc-scroll { padding: 28px 28px 32px; }
   .inc-chips-l, .inc-chips-r { flex-wrap: nowrap; }
-  .inc-right { flex: 0 0 46%; min-width: 0; max-width: 620px; border-top: 0; border-left: 1px solid var(--inc-line); padding: 32px 24px 28px; justify-content: center; gap: 40px; }
-  .inc-time { flex: 0 1 auto; min-width: 250px; }
+  /* v250: stepper fits inside the right pane at every widescreen width (the 96px circles + 250px min time overflowed below ~1180px) */
+  .inc-right { flex: 0 0 46%; min-width: 0; max-width: 620px; border-top: 0; border-left: 1px solid var(--inc-line); padding: 32px 28px 28px; justify-content: center; gap: 40px; }
+  .inc-time { flex: 1 1 auto; min-width: 0; max-width: 320px; }
+  .inc-adjust, .inc-acts { max-width: 560px; }
   .inc-adjust { gap: 16px; }
-  .inc-step { gap: 24px; }
-  .inc-btn { width: 96px; height: 96px; min-width: 96px; min-height: 96px; }
-  .inc-btn svg { width: 42px; height: 42px; }
-  .inc-big { font-size: 72px; line-height: 76px; }
+  .inc-step { gap: clamp(12px, 1.8vw, 24px); }
+  .inc-btn { width: clamp(64px, 6.4vw, 72px); height: clamp(64px, 6.4vw, 72px); min-width: 64px; min-height: 64px; }
+  .inc-btn svg { width: 32px; height: 32px; }
+  .inc-big { font-size: clamp(36px, 4.4vw, 56px); line-height: 1.08; }
   .inc-sub { font-size: 28px; line-height: 34px; }
   .inc-accept { height: 96px; min-height: 96px; font-size: 30px; }
   .inc-name { font-size: 36px; line-height: 42px; }
