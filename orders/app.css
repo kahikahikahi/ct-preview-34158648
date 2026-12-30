@@ -1636,3 +1636,162 @@ body,
 .inc .inc-big, .inc .inc-sub { max-width: 100%; white-space: nowrap; }
 .inc .inc-adjust { min-width: 0; }
 .inc .inc-asked { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+
+/* ===== v253: flat keypad for incoming-order times ===== */
+.inc {
+  --inc-key: #EEF1EE; --inc-key-pressed: #C9DDD9; --inc-key-selected: #0E2F2F;
+  --inc-key-selected-ink: #FFFFFF; --inc-error: #B42318;
+  --inc-key-h: 56px;
+}
+.inc .inc-right {
+  flex: none; min-width: 0; gap: 10px;
+  padding: 10px 20px calc(4px + env(safe-area-inset-bottom, 0px));
+}
+.inc .inc-adjust, .inc .inc-acts { width: 100%; max-width: 560px; }
+.inc .inc-adjust { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.inc .inc-asked { font-size: 17px; line-height: 22px; }
+.inc .inc-time { display: flex; flex-direction: column; flex: none; width: 100%; max-width: none; min-width: 0; text-align: center; overflow: hidden; }
+.inc .inc-big { font-size: 48px; line-height: 52px; min-height: 52px; font-weight: 700; }
+.inc .inc-sub { margin-top: 0; font-size: 20px; line-height: 26px; min-height: 26px; font-weight: 600; }
+.inc .inc-time.is-error .inc-big, .inc .inc-time.is-error .inc-sub { color: var(--inc-error); }
+.inc-keypad, .inc-meridiem { display: grid; width: 100%; gap: 6px; }
+.inc-keypad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inc-meridiem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inc .inc-key {
+  appearance: none; -webkit-appearance: none; min-width: 0; height: var(--inc-key-h); min-height: var(--inc-key-h);
+  margin: 0; padding: 0; border: 0; border-radius: 12px; box-shadow: none;
+  background: var(--inc-key); color: var(--inc-ink); font: inherit; font-size: 28px; line-height: 1; font-weight: 600;
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; transition: none;
+}
+.inc .inc-meridiem .inc-key { height: 48px; min-height: 48px; font-size: 22px; }
+.inc .inc-meridiem .inc-key.is-selected { background: var(--inc-key-selected); color: var(--inc-key-selected-ink); }
+.inc .inc-key:active, .inc .inc-key.is-pressed { background: var(--inc-key-pressed); color: var(--inc-ink); }
+.inc .inc-acts { gap: 0; }
+.inc .inc-accept { max-width: none; height: 64px; min-height: 64px; font-size: 25px; }
+.inc .inc-accept:disabled { background: var(--inc-key); color: var(--inc-mute); opacity: 1; cursor: default; }
+.inc .inc-decline { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+
+@media (max-width: 899px), (orientation: portrait) {
+  .inc .inc-scroll { padding-top: 12px; padding-bottom: 8px; }
+  .inc .inc-who { margin: 10px 0; }
+  .inc .items li { padding: 8px 0; }
+}
+
+@media (max-width: 500px) {
+  .inc { --inc-key-h: 52px; }
+  .inc .inc-right { gap: 8px; padding: 8px 16px calc(2px + env(safe-area-inset-bottom, 0px)); }
+  .inc .inc-adjust { gap: 5px; }
+  .inc .inc-asked { font-size: 16px; line-height: 20px; }
+  .inc .inc-big { font-size: 40px; line-height: 44px; min-height: 44px; }
+  .inc .inc-sub { font-size: 18px; line-height: 23px; min-height: 23px; }
+  .inc-keypad, .inc-meridiem { gap: 5px; }
+  .inc .inc-key { font-size: 26px; border-radius: 10px; }
+  .inc .inc-meridiem .inc-key { height: 44px; min-height: 44px; font-size: 21px; }
+  .inc .inc-accept { height: 56px; min-height: 56px; font-size: 23px; }
+  .inc .inc-decline { min-height: 36px; }
+  .inc .inc-scroll { padding: 8px 16px 6px; }
+  .inc .inc-chips { gap: 4px 6px; }
+  .inc .inc-chips-l, .inc .inc-chips-r { gap: 6px; }
+  .inc .bc-chip { height: 28px; padding: 0 9px; font-size: 14px; }
+  .inc .bc-status { font-size: 12px; }
+  .inc .inc-total { font-size: 19px; line-height: 28px; margin-left: 0; }
+  .inc .inc-who { flex-wrap: nowrap; margin: 6px 0; gap: 8px; }
+  .inc .inc-name { font-size: 22px; line-height: 28px; min-width: 0; flex: 1; }
+  .inc .inc-phone { flex: none; min-height: 40px; padding: 0 10px; font-size: 16px; gap: 6px; }
+  .inc .inc-phone svg { width: 16px; height: 16px; }
+  .inc .items li { padding: 5px 0; }
+  .inc .it-name { font-size: 19px; line-height: 24px; }
+  .inc .it-price { font-size: 18px; }
+  .inc .it-opt, .inc .it-note { margin-top: 1px; font-size: 16px; line-height: 21px; }
+}
+
+@media (min-width: 501px) and (orientation: portrait) and (min-height: 950px) {
+  .inc { --inc-key-h: 68px; }
+  .inc .inc-big { font-size: 54px; line-height: 58px; min-height: 58px; }
+}
+
+@media (orientation: landscape) and (min-width: 900px) {
+  .inc { --inc-key-h: 60px; overflow: hidden; }
+  .inc .inc-right {
+    flex: 0 0 46%; justify-content: safe center; gap: 12px;
+    padding: 14px 24px calc(8px + env(safe-area-inset-bottom, 0px));
+    min-height: 0; overflow-y: auto;
+  }
+  .inc .inc-adjust { gap: 8px; }
+  .inc .inc-big { font-size: 48px; line-height: 52px; min-height: 52px; }
+  .inc .inc-sub { font-size: 22px; line-height: 28px; min-height: 28px; }
+  .inc .inc-accept { height: 68px; min-height: 68px; font-size: 27px; }
+  .inc .inc-left { min-width: 0; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .inc {
+    --inc-key: #1E2929; --inc-key-pressed: #3B5250; --inc-key-selected: #CFE7E2;
+    --inc-key-selected-ink: #102522; --inc-error: #FF8A80;
+  }
+}
+
+@media (min-width: 501px) and (orientation: portrait) and (max-height: 900px) {
+  .inc { --inc-key-h: 52px; }
+  .inc .inc-right { gap: 8px; padding-top: 8px; }
+  .inc .inc-adjust { gap: 5px; }
+  .inc .inc-big { font-size: 44px; line-height: 48px; min-height: 48px; }
+  .inc .inc-accept { height: 60px; min-height: 60px; }
+  .inc .inc-scroll { padding-top: 8px; }
+  .inc .inc-who { margin: 8px 0; }
+  .inc .items li { padding-top: 6px; padding-bottom: 6px; }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .inc {
+    --inc-key-h: clamp(36px, calc((100dvh - 140px) / 4), 64px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr);
+    grid-template-rows: auto auto auto auto auto;
+    align-content: center;
+    overflow: auto;
+  }
+  .inc .inc-left {
+    grid-column: 1; grid-row: 1 / 6; align-self: stretch; min-width: 0;
+  }
+  .inc .inc-right, .inc .inc-adjust, .inc .inc-acts { display: contents; }
+  .inc .inc-asked { grid-column: 2; grid-row: 1; align-self: end; }
+  .inc .inc-time { grid-column: 2; grid-row: 2; }
+  .inc .inc-meridiem { grid-column: 2; grid-row: 3; }
+  .inc .inc-acts .inc-accept { grid-column: 2; grid-row: 4; }
+  .inc .inc-acts .inc-decline { grid-column: 2; grid-row: 5; }
+  .inc .inc-accept { height: 56px; min-height: 56px; font-size: 23px; }
+  .inc .inc-keypad { grid-column: 3; grid-row: 1 / 6; align-self: center; padding-right: 12px; }
+  .inc .inc-asked, .inc .inc-time, .inc .inc-meridiem, .inc .inc-accept, .inc .inc-decline {
+    box-sizing: border-box; width: calc(100% - 24px); margin-left: 12px; margin-right: 12px;
+    max-width: none;
+  }
+  .inc .inc-asked, .inc .inc-time, .inc .inc-meridiem { margin-bottom: 6px; }
+  .inc .inc-big { font-size: 36px; line-height: 42px; min-height: 42px; }
+  .inc .inc-sub { font-size: 18px; line-height: 24px; min-height: 24px; }
+  .inc .inc-asked { font-size: 16px; line-height: 21px; }
+  .inc .inc-key { height: var(--inc-key-h); min-height: var(--inc-key-h); }
+  .inc .inc-meridiem .inc-key { height: 44px; min-height: 44px; }
+  .inc .inc-scroll { padding: 10px 12px; }
+  .inc .inc-name { font-size: 26px; line-height: 32px; }
+  .inc .inc-chips-l, .inc .inc-chips-r { flex-wrap: wrap; }
+}
+
+/* Very small portrait screens can scroll through the whole incoming order. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .inc { overflow-y: auto; }
+  .inc .inc-left { flex: 0 0 auto; min-height: 150px; }
+  .inc .inc-scroll { overflow: visible; }
+}
+
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 621px) and (max-height: 767px) {
+  .inc { --inc-key-h: clamp(44px, calc((100dvh - 360px) / 4), 60px); }
+  .inc .inc-right { gap: 6px; padding-top: 8px; padding-bottom: 4px; }
+  .inc .inc-adjust { gap: 4px; }
+  .inc .inc-big { font-size: 40px; line-height: 44px; min-height: 44px; }
+  .inc .inc-sub { font-size: 20px; line-height: 24px; min-height: 24px; }
+  .inc .inc-meridiem .inc-key { height: 44px; min-height: 44px; }
+  .inc .inc-accept { height: 56px; min-height: 56px; font-size: 23px; }
+  .inc .inc-decline { min-height: 36px; }
+}
