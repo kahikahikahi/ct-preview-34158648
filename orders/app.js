@@ -1009,7 +1009,9 @@
   }
   function askedForLabel(o) {
     if (isAsapOrder(o)) return "ASAP";
-    return o && o.pickup_at ? fmtTime(o.pickup_at) : "ASAP";
+    if (!o || !o.pickup_at) return "ASAP";
+    var day = incDayLabel(new Date(o.pickup_at));
+    return (day ? day + " " : "") + fmtTime(o.pickup_at);
   }
   function atDueFloor(o) {
     var when = currentDue(o);
@@ -1101,13 +1103,108 @@
       if (!incDismissed[q[i].id]) { openIncoming(q[i].id); return; }
     }
   }
+  function incDateLabel(d) {
+    var p = {};
+    new Intl.DateTimeFormat("en-NZ", { timeZone: TZ, day: "numeric", month: "short" })
+      .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    return weekdayShort(d) + " " + p.day + " " + p.month;
+  }
+  function incDayLabel(d) {
+    if (!d || isTodayNZ(d)) return "";
+    if (isTomorrowNZ(d)) return "Tomorrow";
+    return incDateLabel(d);
+  }
+  function incDuration(mins) {
+    if (mins < 60) return mins + " min";
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return (h + " h" + (m ? " " + m + " min" : "")).replace(/ /g, "\u00a0");
+  }
+  function incDayNumber(d) {
+    var p = nzParts(d);
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)) / 86400000;
+  }
   function incTimeParts(o) {
     var when = currentDue(o);
     var mins = when ? Math.max(0, Math.round((when.getTime() - Date.now()) / 60000)) : 0;
-    var clock = when ? glanceWhen(when) : "";
-    if (isAsapOrder(o)) return { big: mins + " min", sub: clock ? "at " + clock : "", clock: clock };
-    return { big: clock, sub: "in " + mins + " min", clock: clock };
+    var clock = when ? fmtTime(when) : "";
+    var day = when ? incDayLabel(when) : "";
+    if (isAsapOrder(o)) return { big: incDuration(mins), sub: clock ? "at " + (day ? day + " " : "") + clock : "", clock: clock };
+    var days = when ? Math.round(incDayNumber(when) - incDayNumber(new Date())) : 0;
+    var duration;
+    if (days >= 2) {
+      duration = "in\u00a0" + days + "\u00a0days";
+    } else duration = "in\u00a0" + incDuration(mins);
+    return { big: clock, sub: (day ? day + " · " : "") + duration, clock: clock };
   }
+  var incResizeObserver = null, incObservedTime = null;
+  function fitIncomingTime(el) {
+    if (!el) return;
+    var box = el.querySelector(".inc-time");
+    if (!box) return;
+    var available = box.clientWidth;
+    if (available <= 0) return;
+    [".inc-big", ".inc-sub"].forEach(function (sel) {
+      var node = box.querySelector(sel);
+      if (!node) return;
+      node.style.removeProperty("font-size");
+      node.style.removeProperty("white-space");
+      var size = parseFloat(getComputedStyle(node).fontSize);
+      var range = document.createRange();
+      function width() {
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().width;
+      }
+      var w = width();
+      if (w > available - 1) {
+        size = Math.max(1, Math.floor(size * Math.max(1, available - 2) / w * 10) / 10);
+        node.style.fontSize = size + "px";
+        if (sel === ".inc-sub" && size < 18 && /\s/.test(node.textContent)) {
+          node.style.fontSize = "18px";
+          node.style.whiteSpace = "normal";
+          if (width() <= available + 1 && node.scrollWidth <= available + 1) return;
+          node.style.fontSize = size + "px";
+          node.style.whiteSpace = "nowrap";
+        }
+        for (var i = 0; i < 20 && width() > available && size > 1; i++) {
+          size = Math.max(1, size - 1);
+          node.style.fontSize = size + "px";
+        }
+      }
+    });
+  }
+  function watchIncomingTime(el) {
+    var box = el && el.querySelector(".inc-time");
+    if (box !== incObservedTime && incResizeObserver) {
+      incResizeObserver.disconnect();
+      incObservedTime = null;
+    }
+    if (box && window.ResizeObserver && box !== incObservedTime) {
+      if (!incResizeObserver) {
+        incResizeObserver = new ResizeObserver(function () {
+          if (incObservedTime) fitIncomingTime(incObservedTime.closest(".inc"));
+        });
+      }
+      incObservedTime = box;
+      incResizeObserver.observe(box);
+      incResizeObserver.observe(el);
+    }
+    fitIncomingTime(el);
+  }
+  window.addEventListener("resize", function () {
+    requestAnimationFrame(function () {
+      var root = $("order-detail");
+      var el = root && root.querySelector(".inc");
+      if (el) fitIncomingTime(el);
+    });
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      var root = $("order-detail");
+      var el = root && root.querySelector(".inc");
+      if (el) fitIncomingTime(el);
+    });
+  }
+
   function incomingScreen(o) {
     ensurePendingDue(o);
     var q = incomingQueue();
@@ -1150,7 +1247,11 @@
     var earlier = el.querySelector('[data-act="due-adjust"][data-mins="-5"]');
     if (big && big.textContent !== tp.big) big.textContent = tp.big;
     if (sub && sub.textContent !== tp.sub) sub.textContent = tp.sub;
+    var asked = el.querySelector(".inc-asked");
+    var askedText = "Customer asked for " + askedForLabel(o);
+    if (asked && asked.textContent !== askedText) asked.textContent = askedText;
     if (earlier) earlier.disabled = !!atDueFloor(o);
+    watchIncomingTime(el);
   }
   var paintedIncomingKey = null;
   function paintIncoming(o, detailEl) {
@@ -1160,6 +1261,7 @@
     var top = prev && detailEl.querySelector(".inc") && String(detailEl.querySelector(".inc").getAttribute("data-id")) === String(o.id) ? prev.scrollTop : 0;
     paintedIncomingKey = key;
     detailEl.innerHTML = incomingScreen(o);
+    watchIncomingTime(detailEl.querySelector(".inc"));
     var sc = detailEl.querySelector(".inc-scroll");
     if (sc && top) sc.scrollTop = top;
   }

@@ -1629,3 +1629,10 @@ body,
 
 /* v251: History shows the date and time the order was for, as plain text */
 #list-due .bc-history-when { font-size: 20px; line-height: 28px; font-weight: 400; color: var(--bc-ink); letter-spacing: 0; }
+
+/* v252: keep the incoming-order time text between the - and + buttons */
+.inc .inc-step { min-width: 0; max-width: 100%; }
+.inc .inc-time { flex: 1 1 0%; min-width: 0; width: 0; box-sizing: border-box; overflow: hidden; }
+.inc .inc-big, .inc .inc-sub { max-width: 100%; white-space: nowrap; }
+.inc .inc-adjust { min-width: 0; }
+.inc .inc-asked { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
