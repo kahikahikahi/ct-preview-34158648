@@ -881,6 +881,17 @@
   function bWhen(o) {
     var when = orderDueAt(o);
     if (!when) return "";
+    if (o.status === "collected" || o.status === "cancelled" || o.status === "declined") {
+      var t = todayNZ().split("-");
+      var y = new Date(Date.UTC(Number(t[0]), Number(t[1]) - 1, Number(t[2]) - 1)).toISOString().slice(0, 10);
+      var p = nzParts(when);
+      var day = p.year + "-" + p.month + "-" + p.day;
+      var text;
+      if (isTodayNZ(when)) text = "Today " + fmtTime(when);
+      else if (day === y) text = "Yesterday " + fmtTime(when);
+      else text = fmtStamp(when);
+      return '<span class="bc-history-when">' + esc(text) + "</span>";
+    }
     var m = bMins(o);
     var rem = m > 0 ? '<span class="bc-remain"><span class="bc-rn">' + esc(bSpan(m)) + '</span><span class="bc-rt"> to go</span></span>'
       : m < 0 ? '<span class="bc-remain is-late"><span class="bc-rn">' + esc(bSpan(m)) + '</span><span class="bc-rt"> late</span></span>'

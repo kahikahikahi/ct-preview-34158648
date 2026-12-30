@@ -1626,3 +1626,6 @@ body,
   .inc-btn { border-color: #1AA39B; }
   .inc-btn:disabled, .inc-btn:disabled:active { border-color: #222C2C; color: #3E5050; }
 }
+
+/* v251: History shows the date and time the order was for, as plain text */
+#list-due .bc-history-when { font-size: 20px; line-height: 28px; font-weight: 400; color: var(--bc-ink); letter-spacing: 0; }
