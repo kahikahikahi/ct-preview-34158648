@@ -1136,7 +1136,7 @@
     } else duration = "in\u00a0" + incDuration(mins);
     return { big: clock, sub: (day ? day + " · " : "") + duration, clock: clock };
   }
-  var incResizeObserver = null, incObservedTime = null;
+  var incResizeObserver = null, incObservedTime = null, incMeasureCanvas = null;
   function fitIncomingTime(el) {
     if (!el) return;
     var box = el.querySelector(".inc-time");
@@ -1157,6 +1157,13 @@
       var size = parseFloat(getComputedStyle(node).fontSize);
       var range = document.createRange();
       function width() {
+        if (node.tagName === "INPUT") {
+          var cs = getComputedStyle(node);
+          incMeasureCanvas = incMeasureCanvas || document.createElement("canvas");
+          var ctx = incMeasureCanvas.getContext("2d");
+          ctx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+          return ctx.measureText(node.value).width;
+        }
         range.selectNodeContents(node);
         return range.getBoundingClientRect().width;
       }
@@ -1211,7 +1218,7 @@
     });
   }
 
-  // ===== v254: minutes keypad for every incoming order =====
+  // ===== v255: minutes entered with the device keyboard =====
   function incKeypad(o) {
     if (!state.incKeypad || String(state.incKeypad.id) !== String(o.id)) {
       state.incKeypad = { id: o.id, edited: false, digits: "", open: false };
@@ -1249,7 +1256,7 @@
     }
     if (!v.minutes) {
       v.invalid = true;
-      if (k.edited && k.digits === "") { v.big = "–"; v.sub = ""; }
+      if (k.edited && k.digits === "") { v.big = ""; v.sub = ""; }
       else v.error = "red";
       return v;
     }
@@ -1262,43 +1269,16 @@
     }
     return v;
   }
-  function incKeyMarkup(o) {
-    function key(value, label, aria) {
-      return '<button type="button" class="inc-key" data-act="inc-key" data-key="' + value +
-        '" data-id="' + o.id + '"' + (aria ? ' aria-label="' + aria + '"' : "") + '>' + label + "</button>";
-    }
-    var html = '<div class="inc-keypad" role="group" aria-label="Enter minutes"' + (incKeypad(o).open ? "" : " hidden") + '>';
-    [1,2,3,4,5,6,7,8,9].forEach(function (n) { html += key(String(n), String(n)); });
-    html += key("back", "⌫", "Backspace") + key("0", "0") + key("clear", "C", "Clear");
-    return html + "</div>";
+  function incInputOrder(input) {
+    if (!input || !input.matches || !input.matches(".inc-input") || !isIncomingOpen()) return null;
+    var o = findOrder(state.incoming);
+    return o && String(o.id) === String(input.dataset.id) ? o : null;
   }
-  function pressIncKey(o, key) {
-    if (!o || o.status !== "new" || acceptBusyId) return;
-    ensurePendingDue(o);
-    var k = incKeypad(o);
-    if (key === "clear") {
-      k.edited = true;
-      k.digits = "";
-    } else if (key === "back") {
-      if (!k.edited) {
-        if (isAsapOrder(o)) {
-          var d = currentDue(o);
-          k.digits = String(d ? Math.max(0, Math.round((d.getTime() - Date.now()) / 60000)) : 0);
-        } else {
-          k.digits = "";
-        }
-        k.edited = true;
-      }
-      k.digits = k.digits.slice(0, -1);
-    } else if (/^[0-9]$/.test(key)) {
-      if (!k.edited) {
-        k.digits = "";
-        k.edited = true;
-      }
-      if (k.digits === "0") k.digits = "";
-      if (k.digits.length < 3) k.digits += key;
-    }
-    patchIncoming(o);
+  function incInputText(o, focused) {
+    var k = incKeypad(o), v = incKeypadView(o);
+    if (k.edited) return focused ? k.digits : (k.digits ? v.big : "");
+    if (focused && isAsapOrder(o)) return String(v.minutes || 0);
+    return v.big;
   }
 
   function incomingScreen(o) {
@@ -1321,14 +1301,15 @@
     var right = '<section class="inc-right">' +
       '<div class="inc-adjust">' +
         '<div class="inc-asked">Customer asked for ' + esc(askedForLabel(o)) + "</div>" +
-        '<div class="inc-time' + (tp.error ? " is-error" : "") + '" aria-live="polite"><button type="button" class="inc-input" aria-expanded="' + (incKeypad(o).open ? "true" : "false") + '"><span class="inc-big">' + esc(tp.big) + '</span></button><div class="inc-sub">' + esc(tp.sub) + "</div></div>" +
-        incKeyMarkup(o) +
+        '<div class="inc-time' + (tp.error ? " is-error" : "") + '"><input type="text" class="inc-input inc-big" data-id="' + o.id +
+          '" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" maxlength="3" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Minutes from now" value="' + esc(incInputText(o, false)) + '">' +
+          '<div class="inc-sub" aria-live="polite">' + esc(tp.sub) + "</div></div>" +
       "</div>" +
       '<div class="inc-acts">' +
         '<button type="button" class="inc-accept" data-act="accept-time" data-id="' + o.id + '"' + (tp.invalid ? " disabled" : "") + '>Accept</button>' +
         '<button type="button" class="inc-decline" data-act="decline" data-id="' + o.id + '">Decline</button>' +
       "</div></section>";
-    return '<div class="inc' + (isAsapOrder(o) ? " inc-asap" : " inc-later") + (incKeypad(o).open ? " keypad-open" : "") + '" data-id="' + o.id + '">' + left + right + "</div>";
+    return '<div class="inc' + (isAsapOrder(o) ? " inc-asap" : " inc-later") + '" data-id="' + o.id + '">' + left + right + "</div>";
   }
   function patchIncoming(o) {
     var root = $("order-detail");
@@ -1336,7 +1317,10 @@
     if (!el || String(el.getAttribute("data-id")) !== String(o.id)) { paintedIncomingKey = null; return; }
     var tp = incKeypadView(o);
     var big = el.querySelector(".inc-big"), sub = el.querySelector(".inc-sub");
-    if (big && big.textContent !== tp.big) big.textContent = tp.big;
+    if (big && document.activeElement !== big) {
+      var inputText = incInputText(o, false);
+      if (big.value !== inputText) big.value = inputText;
+    }
     if (sub && sub.textContent !== tp.sub) sub.textContent = tp.sub;
     var time = el.querySelector(".inc-time");
     if (time) time.classList.toggle("is-error", !!tp.error);
@@ -1347,45 +1331,144 @@
     if (accept) accept.disabled = !!tp.invalid || !!acceptBusyId;
     watchIncomingTime(el);
   }
-  function setIncomingKeypadOpen(el, open) {
-    var o = findOrder(state.incoming);
-    if (!o || !el || String(el.getAttribute("data-id")) !== String(o.id)) return;
-    incKeypad(o).open = !!open;
-    el.classList.toggle("keypad-open", !!open);
-    var input = el.querySelector(".inc-input");
-    if (input) input.setAttribute("aria-expanded", open ? "true" : "false");
-    Array.prototype.forEach.call(el.querySelectorAll(".inc-keypad"), function (pad) {
-      pad.hidden = !open;
-    });
-    fitIncomingTime(el);
+  function incIsInput(e) {
+    return !!(e.target && e.target.matches && e.target.matches(".inc-input"));
   }
-  // Identify the tapped control before another handler can replace the screen.
+  function selectIncInput(input) {
+    if (document.activeElement === input) {
+      try { input.setSelectionRange(0, input.value.length); } catch (err) { input.select(); }
+    }
+  }
+  document.addEventListener("focusin", function (e) {
+    if (!incIsInput(e)) return;
+    var input = e.target, o = incInputOrder(input);
+    if (!o) return;
+    var k = incKeypad(o);
+    input._incFormatted = !k.edited && !isAsapOrder(o);
+    input._incSelect = true;
+    input.value = incInputText(o, true);
+    selectIncInput(input);
+  });
+  document.addEventListener("mouseup", function (e) {
+    if (!incIsInput(e) || !e.target._incSelect) return;
+    e.preventDefault();
+    selectIncInput(e.target);
+  });
   document.addEventListener("click", function (e) {
-    if (!isIncomingOpen()) return;
-    var root = $("order-detail");
-    var el = root && root.querySelector(".inc");
-    if (!el) return;
-    var t = e.target;
-    if (t && t.closest && t.closest(".inc-input") && el.contains(t)) {
-      setIncomingKeypadOpen(el, !el.classList.contains("keypad-open"));
+    if (!incIsInput(e) || !e.target._incSelect) return;
+    selectIncInput(e.target);
+    e.target._incSelect = false;
+  });
+  function setIncInputDigits(input, o, value, replace) {
+    var k = incKeypad(o);
+    var digits = String(value || "").replace(/[^0-9]/g, "");
+    digits = digits.replace(/^0+(?=[0-9])/, "").slice(0, 3);
+    k.edited = true;
+    k.digits = digits;
+    input._incFormatted = false;
+    input._incSelect = false;
+    var caret = input.selectionStart;
+    var changed = input.value !== digits;
+    if (changed) {
+      input.value = digits;
+      if (document.activeElement === input) {
+        var pos = replace || caret == null ? digits.length : Math.min(caret, digits.length);
+        try { input.setSelectionRange(pos, pos); } catch (err) {}
+      }
+    }
+    patchIncoming(o);
+  }
+  document.addEventListener("beforeinput", function (e) {
+    if (!incIsInput(e)) return;
+    var input = e.target, o = incInputOrder(input);
+    if (!o) return;
+    var formatted = input._incFormatted;
+    var start = input.selectionStart, end = input.selectionEnd;
+    var all = start === 0 && end === input.value.length;
+    var data = e.data;
+    if (e.inputType === "insertFromPaste" && data == null && e.dataTransfer) {
+      data = e.dataTransfer.getData("text");
+    }
+    if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") {
+      if (e.cancelable) e.preventDefault();
+      input.blur();
       return;
     }
-    if (!el.classList.contains("keypad-open")) return;
-    if (t && t.closest) {
-      var pad = t.closest(".inc-keypad");
-      if (pad && el.contains(pad)) return;
+    if ((formatted || (all && incKeypad(o).edited === false)) && e.cancelable) {
+      if (e.inputType && e.inputType.indexOf("delete") === 0) {
+        e.preventDefault();
+        setIncInputDigits(input, o, "", true);
+        return;
+      }
+      if (e.inputType && e.inputType.indexOf("insert") === 0 && data != null) {
+        e.preventDefault();
+        setIncInputDigits(input, o, data, true);
+        return;
+      }
     }
-    setIncomingKeypadOpen(el, false);
-  }, true);
+    if (e.cancelable && data != null && /[^0-9]/.test(data)) {
+      e.preventDefault();
+      var clean = data.replace(/[^0-9]/g, "");
+      if (clean) {
+        var a = start == null ? input.value.length : start;
+        var b = end == null ? a : end;
+        setIncInputDigits(input, o, input.value.slice(0, a) + clean + input.value.slice(b), true);
+      }
+    }
+  });
+  document.addEventListener("input", function (e) {
+    if (!incIsInput(e)) return;
+    var input = e.target, o = incInputOrder(input);
+    if (!o) return;
+    var value = input.value;
+    if (input._incFormatted || !incKeypad(o).edited) {
+      // Some mobile keyboards only report the completed input event.
+      if (e.inputType && e.inputType.indexOf("delete") === 0 && input._incFormatted) value = "";
+      else if (e.data != null && (input._incFormatted || !/^\d*$/.test(value))) value = e.data;
+    }
+    setIncInputDigits(input, o, value, !!input._incFormatted);
+  });
+  document.addEventListener("focusout", function (e) {
+    if (!incIsInput(e)) return;
+    var input = e.target, o = incInputOrder(input);
+    if (!o) return;
+    input._incFormatted = false;
+    input._incSelect = false;
+    input.value = incInputText(o, false);
+    fitIncomingTime(input.closest(".inc"));
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!incIsInput(e)) return;
+    if (e.key === "Enter" || e.key === "Done" || e.keyCode === 13) {
+      e.preventDefault();
+      e.target.blur();
+    } else if (e.key === "Escape") {
+      e.target.blur();
+    }
+  });
 
   var paintedIncomingKey = null;
   function paintIncoming(o, detailEl) {
     var key = [o.id, o.updated_at, o.notes, incomingQueue().length, incomingQueue().map(function (x) { return x.id; }).join(",")].join("|");
     if (paintedIncomingKey === key && detailEl.querySelector(".inc")) { patchIncoming(o); return; }
     var prev = detailEl.querySelector(".inc-scroll");
-    var top = prev && detailEl.querySelector(".inc") && String(detailEl.querySelector(".inc").getAttribute("data-id")) === String(o.id) ? prev.scrollTop : 0;
+    var same = detailEl.querySelector(".inc") && String(detailEl.querySelector(".inc").getAttribute("data-id")) === String(o.id);
+    var top = prev && same ? prev.scrollTop : 0;
+    var active = document.activeElement;
+    var editing = same && active && active.matches && active.matches(".inc-input") ? {
+      value: active.value, start: active.selectionStart, end: active.selectionEnd,
+      formatted: active._incFormatted, select: active._incSelect
+    } : null;
     paintedIncomingKey = key;
     detailEl.innerHTML = incomingScreen(o);
+    if (editing) {
+      var restored = detailEl.querySelector(".inc-input");
+      restored.focus({ preventScroll: true });
+      restored.value = editing.value;
+      restored._incFormatted = editing.formatted;
+      restored._incSelect = editing.select;
+      try { restored.setSelectionRange(editing.start, editing.end); } catch (err) {}
+    }
     watchIncomingTime(detailEl.querySelector(".inc"));
     var sc = detailEl.querySelector(".inc-scroll");
     if (sc && top) sc.scrollTop = top;
@@ -2520,10 +2603,6 @@
       state.changingTime = true;
       return render();
     }
-    if (act === "inc-key" && (o = findOrder(id))) {
-      if (isIncomingOpen() && String(state.incoming) === String(o.id)) pressIncKey(o, t.dataset.key);
-      return;
-    }
     if (act === "due-adjust" && (o = findOrder(id))) {
       if (o.status !== "new") return;
       ensurePendingDue(o);
@@ -2815,22 +2894,6 @@
   document.addEventListener("click", function (e) {
     if (e.target && e.target.id === "nav-dim") closeNav();
   });
-  // Show the pressed state immediately on touch screens, including iOS.
-  document.addEventListener("pointerdown", function (e) {
-    var key = e.target.closest && e.target.closest(".inc .inc-key");
-    if (!key) return;
-    key.classList.add("is-pressed");
-    function release() {
-      key.classList.remove("is-pressed");
-      document.removeEventListener("pointerup", release, true);
-      document.removeEventListener("pointercancel", release, true);
-      key.removeEventListener("pointerleave", release);
-    }
-    document.addEventListener("pointerup", release, true);
-    document.addEventListener("pointercancel", release, true);
-    key.addEventListener("pointerleave", release);
-  });
-
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && state.drawerOpen) { e.preventDefault(); closeNav(); }
   });
@@ -2947,9 +3010,21 @@
     function home() {
       try { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); } catch (e1) {}
     }
+    var incomingBaseHeight = 0, incomingBaseWidth = 0;
     function sizeShell() {
       var vv = window.visualViewport, h = Math.round((vv && vv.height) || window.innerHeight || 0);
       if (h > 200) document.documentElement.style.setProperty("--app-h", h + "px");
+      var inputFocused = !!(document.activeElement && document.activeElement.matches && document.activeElement.matches(".inc-input"));
+      var w = window.innerWidth;
+      if (w !== incomingBaseWidth) {
+        incomingBaseWidth = w;
+        incomingBaseHeight = h;
+      } else if (!inputFocused || h > incomingBaseHeight) {
+        incomingBaseHeight = h;
+      }
+      var reduced = inputFocused && incomingBaseHeight - h > 120;
+      var inc = document.querySelector("#order-detail .inc");
+      if (inc) inc.classList.toggle("inc-keyboard", !!reduced);
     }
     function homeSoon() { sizeShell(); home(); requestAnimationFrame(function () { sizeShell(); home(); }); setTimeout(function () { sizeShell(); home(); }, 120); }
     window.addEventListener("resize", homeSoon);

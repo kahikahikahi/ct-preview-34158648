@@ -1846,3 +1846,178 @@ body,
   .inc:not(.keypad-open) .inc-accept { height: 56px; min-height: 56px; }
   .inc .inc-acts .inc-accept { margin-top: 4px; }
 }
+
+/* v255: device numeric keyboard and portrait layout */
+.inc .inc-time .inc-input.inc-big {
+  display: block; flex: none; width: 100%; max-width: 100%;
+  height: 80px; min-height: 80px; margin: 0; padding: 4px 12px;
+  border: 2px solid var(--inc-input-border); border-radius: 12px;
+  background: var(--bg); color: var(--inc-teal);
+  font-family: inherit; font-size: 48px; font-weight: 700; line-height: 1.2;
+  font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-align: center;
+  cursor: text; user-select: text; -webkit-user-select: text;
+  caret-color: var(--inc-ink);
+}
+.inc .inc-input:focus, .inc .inc-input:focus-visible {
+  border-color: var(--inc-teal); outline: none;
+  box-shadow: inset 0 0 0 1px var(--inc-teal);
+}
+.inc .inc-time.is-error .inc-input.inc-big {
+  color: var(--inc-error);
+}
+.inc .inc-time.is-error .inc-input.inc-big,
+.inc .inc-time.is-error .inc-input.inc-big:focus {
+  border-color: var(--inc-error); box-shadow: none;
+}
+.inc:not(.keypad-open) .inc-right { gap: 16px; padding-top: 16px; }
+
+@media (orientation: portrait), (max-width: 899px) and (min-height: 621px) {
+  .inc .inc-scroll { padding: 24px 28px 24px; }
+  .inc .inc-chips { gap: 8px 12px; }
+  .inc .inc-total { font-size: 28px; line-height: 36px; }
+  .inc .bc-chip { height: 36px; font-size: 17px; }
+  .inc .bc-status { font-size: 14px; }
+  .inc .inc-who { flex-wrap: wrap; margin: 24px 0 22px; gap: 12px 16px; }
+  .inc .inc-name { font-size: 38px; line-height: 44px; }
+  .inc .inc-phone { min-height: 52px; padding: 0 18px; font-size: 21px; }
+  .inc .items li { padding: 20px 0; }
+  .inc .it-name { font-size: 25px; line-height: 32px; }
+  .inc .it-price { font-size: 23px; line-height: 32px; }
+  .inc .it-opt, .inc .it-note { margin-top: 6px; font-size: 20px; line-height: 28px; }
+  .inc .order-note { padding: 18px 0; font-size: 20px; line-height: 28px; }
+
+  .inc .inc-right, .inc:not(.keypad-open) .inc-right {
+    gap: 14px; padding: 18px 28px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .inc .inc-adjust, .inc .inc-acts { max-width: none; }
+  .inc .inc-adjust { gap: 8px; }
+  .inc .inc-asked { font-size: 19px; line-height: 24px; }
+  .inc .inc-time .inc-input.inc-big { height: 88px; min-height: 88px; font-size: 52px; }
+  .inc .inc-sub { font-size: 22px; line-height: 28px; min-height: 28px; }
+  .inc .inc-accept, .inc:not(.keypad-open) .inc-accept {
+    height: 76px; min-height: 76px; font-size: 26px; max-width: none;
+  }
+  .inc .inc-decline { min-height: 46px; font-size: 18px; }
+}
+
+@media (max-width: 500px) and (orientation: portrait) {
+  .inc .inc-scroll { padding: 16px 16px 16px; }
+  .inc .inc-chips { gap: 6px; }
+  .inc .inc-chips-l, .inc .inc-chips-r { gap: 6px; }
+  .inc .bc-chip { height: 30px; padding: 0 9px; font-size: 14px; }
+  .inc .bc-status { font-size: 12px; letter-spacing: .04em; }
+  .inc .inc-total { font-size: 21px; line-height: 30px; }
+  .inc .inc-who { flex-wrap: wrap; margin: 18px 0 16px; gap: 8px; }
+  .inc .inc-name { font-size: 28px; line-height: 34px; flex-basis: 40%; }
+  .inc .inc-phone { min-height: 44px; padding: 0 12px; font-size: 17px; }
+  .inc .items li { padding: 14px 0; }
+  .inc .it-name { font-size: 21px; line-height: 27px; }
+  .inc .it-price { font-size: 19px; line-height: 27px; }
+  .inc .it-opt, .inc .it-note { margin-top: 4px; font-size: 17px; line-height: 23px; }
+  .inc .order-note { padding: 14px 0; font-size: 17px; line-height: 23px; }
+  .inc .inc-right, .inc:not(.keypad-open) .inc-right {
+    gap: 12px; padding: 14px 16px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .inc .inc-adjust { gap: 6px; }
+  .inc .inc-asked { font-size: 16px; line-height: 21px; }
+  .inc .inc-time .inc-input.inc-big { height: 72px; min-height: 72px; font-size: 42px; }
+  .inc .inc-sub { font-size: 19px; line-height: 25px; min-height: 25px; }
+  .inc .inc-accept, .inc:not(.keypad-open) .inc-accept {
+    height: 64px; min-height: 64px; font-size: 23px;
+  }
+  .inc .inc-decline { min-height: 44px; font-size: 17px; }
+}
+
+/* Compact incoming screen while the device keyboard reduces the visible area. */
+.inc.inc-keyboard {
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+}
+.inc.inc-keyboard .inc-left { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+.inc.inc-keyboard .inc-right,
+.inc.inc-keyboard:not(.keypad-open) .inc-right {
+  display: flex; flex: none; width: 100%; max-width: none; gap: 8px;
+  border-top: 1px solid var(--inc-line); border-left: 0;
+  padding: 8px 16px 2px;
+}
+.inc.inc-keyboard .inc-adjust { display: flex; width: 100%; max-width: none; gap: 4px; }
+.inc.inc-keyboard .inc-acts { display: flex; width: 100%; max-width: none; }
+.inc.inc-keyboard .inc-asked,
+.inc.inc-keyboard .inc-time,
+.inc.inc-keyboard .inc-accept,
+.inc.inc-keyboard .inc-decline {
+  width: 100%; margin-left: 0; margin-right: 0;
+}
+.inc.inc-keyboard .inc-time { margin-bottom: 0; gap: 2px; }
+.inc.inc-keyboard .inc-time .inc-input.inc-big {
+  height: 58px; min-height: 58px; padding-top: 0; padding-bottom: 0; font-size: 36px;
+}
+.inc.inc-keyboard .inc-sub { font-size: 18px; line-height: 23px; min-height: 23px; }
+.inc.inc-keyboard .inc-accept,
+.inc.inc-keyboard:not(.keypad-open) .inc-accept {
+  height: 54px; min-height: 54px; font-size: 22px; margin-top: 0;
+}
+.inc.inc-keyboard .inc-decline { min-height: 36px; padding-top: 2px; padding-bottom: 2px; }
+.inc.inc-keyboard .inc-scroll { padding: 10px 16px; }
+.inc.inc-keyboard .inc-who { margin: 8px 0; }
+.inc.inc-keyboard .items li { padding: 8px 0; }
+
+/* Short landscape still uses two panes now that the custom keypad is gone. */
+@media (orientation: landscape) and (max-height: 620px) {
+  .inc:not(.inc-keyboard) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr);
+  }
+  .inc:not(.inc-keyboard) .inc-time .inc-input.inc-big {
+    height: 56px; min-height: 56px; padding-top: 0; padding-bottom: 0; font-size: 36px;
+  }
+  .inc:not(.inc-keyboard) .inc-accept { height: 56px; min-height: 56px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .inc { --inc-input-border: #777777; }
+  .inc .inc-big, .inc .inc-time .inc-input.inc-big { color: var(--ink); }
+  .inc .inc-input:focus, .inc .inc-input:focus-visible {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .inc .inc-time.is-error .inc-big,
+  .inc .inc-time.is-error .inc-input.inc-big { color: var(--inc-error); }
+  .inc .inc-time.is-error .inc-input.inc-big:focus {
+    border-color: var(--inc-error);
+    box-shadow: inset 0 0 0 1px var(--inc-error);
+  }
+  .inc .inc-input::selection { background: #454545; color: #ffffff; }
+  :root { --bc-ink: #eaeaea; --bc-mute: #a6a6a6; }
+  .inc { --inc-ink: #eaeaea; --inc-mute: #a6a6a6; }
+  .bc, .bc-clock, .bc-total, .bc-name, #list-due .bc-history-when { color: var(--bc-ink); }
+  .bc-new { color: #ffffff; --bc-mute: #d0d0d0; }
+  .bc-new .bc-clock, .bc-new .bc-total, .bc-new .bc-name, .bc-new .bc-items { color: #ffffff; }
+  .bc-new .bc-rt, .bc-new .bc-more { color: #d0d0d0; }
+  #orders-list .bc-status:not(.bc-new .bc-status):not(.bc-book.is-pending .bc-status) {
+    background: #242424; color: #eaeaea;
+  }
+  #orders-list .bc-book.is-pending .bc-status { background: var(--saffron); color: var(--saffron-ink); }
+}
+
+.inc .inc-time .inc-input.inc-big:focus,
+.inc .inc-time .inc-input.inc-big:focus-visible {
+  border-color: var(--inc-teal);
+  box-shadow: inset 0 0 0 1px var(--inc-teal);
+  outline: none;
+}
+.inc .inc-time.is-error .inc-input.inc-big:focus,
+.inc .inc-time.is-error .inc-input.inc-big:focus-visible {
+  border-color: var(--inc-error);
+  box-shadow: inset 0 0 0 1px var(--inc-error);
+}
+@media (prefers-color-scheme: dark) {
+  .inc .inc-time .inc-input.inc-big:focus,
+  .inc .inc-time .inc-input.inc-big:focus-visible {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .inc .inc-time.is-error .inc-input.inc-big:focus,
+  .inc .inc-time.is-error .inc-input.inc-big:focus-visible {
+    border-color: var(--inc-error);
+    box-shadow: inset 0 0 0 1px var(--inc-error);
+  }
+}
