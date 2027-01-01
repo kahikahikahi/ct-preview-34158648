@@ -1654,9 +1654,8 @@ body,
 .inc .inc-big { font-size: 48px; line-height: 52px; min-height: 52px; font-weight: 700; }
 .inc .inc-sub { margin-top: 0; font-size: 20px; line-height: 26px; min-height: 26px; font-weight: 600; }
 .inc .inc-time.is-error .inc-big, .inc .inc-time.is-error .inc-sub { color: var(--inc-error); }
-.inc-keypad, .inc-meridiem { display: grid; width: 100%; gap: 6px; }
+.inc-keypad { display: grid; width: 100%; gap: 6px; }
 .inc-keypad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.inc-meridiem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .inc .inc-key {
   appearance: none; -webkit-appearance: none; min-width: 0; height: var(--inc-key-h); min-height: var(--inc-key-h);
   margin: 0; padding: 0; border: 0; border-radius: 12px; box-shadow: none;
@@ -1664,8 +1663,6 @@ body,
   cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent; transition: none;
 }
-.inc .inc-meridiem .inc-key { height: 48px; min-height: 48px; font-size: 22px; }
-.inc .inc-meridiem .inc-key.is-selected { background: var(--inc-key-selected); color: var(--inc-key-selected-ink); }
 .inc .inc-key:active, .inc .inc-key.is-pressed { background: var(--inc-key-pressed); color: var(--inc-ink); }
 .inc .inc-acts { gap: 0; }
 .inc .inc-accept { max-width: none; height: 64px; min-height: 64px; font-size: 25px; }
@@ -1685,9 +1682,8 @@ body,
   .inc .inc-asked { font-size: 16px; line-height: 20px; }
   .inc .inc-big { font-size: 40px; line-height: 44px; min-height: 44px; }
   .inc .inc-sub { font-size: 18px; line-height: 23px; min-height: 23px; }
-  .inc-keypad, .inc-meridiem { gap: 5px; }
+  .inc-keypad { gap: 5px; }
   .inc .inc-key { font-size: 26px; border-radius: 10px; }
-  .inc .inc-meridiem .inc-key { height: 44px; min-height: 44px; font-size: 21px; }
   .inc .inc-accept { height: 56px; min-height: 56px; font-size: 23px; }
   .inc .inc-decline { min-height: 36px; }
   .inc .inc-scroll { padding: 8px 16px 6px; }
@@ -1758,21 +1754,19 @@ body,
   .inc .inc-right, .inc .inc-adjust, .inc .inc-acts { display: contents; }
   .inc .inc-asked { grid-column: 2; grid-row: 1; align-self: end; }
   .inc .inc-time { grid-column: 2; grid-row: 2; }
-  .inc .inc-meridiem { grid-column: 2; grid-row: 3; }
   .inc .inc-acts .inc-accept { grid-column: 2; grid-row: 4; }
   .inc .inc-acts .inc-decline { grid-column: 2; grid-row: 5; }
   .inc .inc-accept { height: 56px; min-height: 56px; font-size: 23px; }
   .inc .inc-keypad { grid-column: 3; grid-row: 1 / 6; align-self: center; padding-right: 12px; }
-  .inc .inc-asked, .inc .inc-time, .inc .inc-meridiem, .inc .inc-accept, .inc .inc-decline {
+  .inc .inc-asked, .inc .inc-time, .inc .inc-accept, .inc .inc-decline {
     box-sizing: border-box; width: calc(100% - 24px); margin-left: 12px; margin-right: 12px;
     max-width: none;
   }
-  .inc .inc-asked, .inc .inc-time, .inc .inc-meridiem { margin-bottom: 6px; }
+  .inc .inc-asked, .inc .inc-time { margin-bottom: 6px; }
   .inc .inc-big { font-size: 36px; line-height: 42px; min-height: 42px; }
   .inc .inc-sub { font-size: 18px; line-height: 24px; min-height: 24px; }
   .inc .inc-asked { font-size: 16px; line-height: 21px; }
   .inc .inc-key { height: var(--inc-key-h); min-height: var(--inc-key-h); }
-  .inc .inc-meridiem .inc-key { height: 44px; min-height: 44px; }
   .inc .inc-scroll { padding: 10px 12px; }
   .inc .inc-name { font-size: 26px; line-height: 32px; }
   .inc .inc-chips-l, .inc .inc-chips-r { flex-wrap: wrap; }
@@ -1791,7 +1785,64 @@ body,
   .inc .inc-adjust { gap: 4px; }
   .inc .inc-big { font-size: 40px; line-height: 44px; min-height: 44px; }
   .inc .inc-sub { font-size: 20px; line-height: 24px; min-height: 24px; }
-  .inc .inc-meridiem .inc-key { height: 44px; min-height: 44px; }
   .inc .inc-accept { height: 56px; min-height: 56px; font-size: 23px; }
   .inc .inc-decline { min-height: 36px; }
+}
+
+/* v254: the minutes keypad opens only when the time input is tapped */
+.inc { --inc-input-border: #718585; }
+.inc .inc-time { gap: 4px; }
+.inc .inc-input {
+  appearance: none; -webkit-appearance: none;
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 100%; min-width: 0; height: 68px; min-height: 68px;
+  margin: 0; padding: 4px 12px;
+  border: 2px solid var(--inc-input-border); border-radius: 12px;
+  background: var(--bg); color: var(--inc-teal);
+  font: inherit; text-align: center; box-shadow: none; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.inc .inc-input .inc-big { display: block; }
+.inc .inc-input:active { background: var(--inc-soft); }
+.inc .inc-input[aria-expanded="true"], .inc .inc-input:focus-visible {
+  border-color: var(--inc-teal); outline: none;
+  box-shadow: inset 0 0 0 1px var(--inc-teal);
+}
+.inc .inc-time.is-error .inc-input, .inc .inc-time.is-error .inc-input[aria-expanded="true"] {
+  border-color: var(--inc-error);
+}
+.inc .inc-time.is-error .inc-input[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--inc-error); }
+.inc:not(.keypad-open) .inc-input { height: 80px; min-height: 80px; }
+.inc:not(.keypad-open) .inc-right { gap: 16px; padding-top: 16px; }
+.inc:not(.keypad-open) .inc-accept { height: 72px; min-height: 72px; }
+
+@media (max-width: 500px) {
+  .inc .inc-input { height: 60px; min-height: 60px; }
+  .inc:not(.keypad-open) .inc-input { height: 72px; min-height: 72px; }
+  .inc:not(.keypad-open) .inc-right { gap: 12px; padding-top: 12px; }
+  .inc:not(.keypad-open) .inc-accept { height: 64px; min-height: 64px; }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .inc:not(.keypad-open) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr);
+  }
+  .inc .inc-input, .inc:not(.keypad-open) .inc-input { height: 56px; min-height: 56px; padding-top: 0; padding-bottom: 0; }
+}
+
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 621px) and (max-height: 767px) {
+  .inc .inc-input { height: 52px; min-height: 52px; padding-top: 0; padding-bottom: 0; }
+  .inc { --inc-key-h: clamp(40px, calc((100dvh - 372px) / 4), 60px); }
+}
+
+@media (prefers-color-scheme: dark) {
+  .inc { --inc-input-border: #78908E; }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .inc { align-content: start; padding-top: 8px; padding-bottom: 8px; }
+  .inc .inc-time { align-self: start; min-height: min-content; overflow: visible; }
+  .inc:not(.keypad-open) .inc-accept { height: 56px; min-height: 56px; }
+  .inc .inc-acts .inc-accept { margin-top: 4px; }
 }

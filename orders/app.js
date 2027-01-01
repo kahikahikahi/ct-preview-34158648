@@ -1146,6 +1146,12 @@
     [".inc-big", ".inc-sub"].forEach(function (sel) {
       var node = box.querySelector(sel);
       if (!node) return;
+      var available = box.clientWidth;
+      var input = sel === ".inc-big" ? box.querySelector(".inc-input") : null;
+      if (input) {
+        var inputStyle = getComputedStyle(input);
+        available = input.clientWidth - parseFloat(inputStyle.paddingLeft) - parseFloat(inputStyle.paddingRight);
+      }
       node.style.removeProperty("font-size");
       node.style.removeProperty("white-space");
       var size = parseFloat(getComputedStyle(node).fontSize);
@@ -1205,138 +1211,47 @@
     });
   }
 
-  // ===== v253: keypad time entry =====
-  var incClockFmt = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  });
-  function incClockParts(d) {
-    var p = {};
-    incClockFmt.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
-    return {
-      hour: Number(p.hour) % 24,
-      minute: Number(p.minute),
-      wall: Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour) % 24, Number(p.minute))
-    };
-  }
-  function incLocalTimes(day, hour, minute) {
-    var wall = day * 86400000 + (hour * 60 + minute) * 60000;
-    var offsets = [], found = [];
-    [-86400000, 0, 86400000].forEach(function (delta) {
-      var probe = wall + delta;
-      var off = incClockParts(new Date(probe)).wall - probe;
-      if (offsets.indexOf(off) < 0) offsets.push(off);
-    });
-    offsets.forEach(function (off) {
-      var t = wall - off;
-      if (incClockParts(new Date(t)).wall === wall && found.indexOf(t) < 0) found.push(t);
-    });
-    return found.sort(function (a, b) { return a - b; });
-  }
+  // ===== v254: minutes keypad for every incoming order =====
   function incKeypad(o) {
     if (!state.incKeypad || String(state.incKeypad.id) !== String(o.id)) {
-      var p = !isAsapOrder(o) ? incClockParts(new Date(o.pickup_at)) : null;
-      state.incKeypad = { id: o.id, edited: false, digits: "", meridiem: p && p.hour >= 12 ? "pm" : "am" };
+      state.incKeypad = { id: o.id, edited: false, digits: "", open: false };
     }
     return state.incKeypad;
   }
-  function incOriginalDigits(o) {
-    if (isAsapOrder(o)) {
-      var d = currentDue(o);
-      return String(d ? Math.max(0, Math.round((d.getTime() - Date.now()) / 60000)) : 0);
-    }
-    var p = incClockParts(new Date(o.pickup_at));
-    return String(p.hour % 12 || 12) + String(p.minute).padStart(2, "0");
-  }
   function incKeypadView(o) {
     var k = incKeypad(o), now = Date.now();
-    var asap = isAsapOrder(o);
-    var v = { big: "", sub: "", error: "", invalid: false, minutes: null, meridiem: k.meridiem };
-    var when = null, unchanged = false;
-    function scheduledParts(d) {
-      return incTimeParts({ id: null, status: "new", pickup_type: "later", pickup_at: d.toISOString() }, d);
-    }
-    if (asap) {
-      if (!k.edited) {
-        when = currentDue(o);
-        var initial = incTimeParts(o);
-        v.big = initial.big;
-        v.sub = initial.sub;
-        v.minutes = when ? Math.max(0, Math.round((when.getTime() - now) / 60000)) : 0;
-      } else if (k.digits !== "") {
-        v.minutes = Number(k.digits);
-        when = new Date(Math.floor(now / 60000) * 60000 + v.minutes * 60000);
-        var edited = incTimeParts(o, when);
-        v.big = v.minutes + " min";
-        v.sub = edited.sub;
-      }
-      if (!k.edited && !v.minutes || k.edited && (!k.digits || !v.minutes)) {
-        v.invalid = true;
-        if (k.edited && k.digits === "") { v.big = "–"; v.sub = ""; }
-        else v.error = "red";
-        return v;
-      }
-    } else {
-      var asked = new Date(o.pickup_at);
-      if (!k.edited) {
-        when = asked;
-        unchanged = true;
-      } else if (k.digits === "") {
-        v.big = "–";
-        v.invalid = true;
-        return v;
-      } else {
-        var padded = k.digits.padStart(3, "0");
-        var hour = Number(padded.slice(0, -2));
-        var minute = Number(padded.slice(-2));
-        if (hour < 1 || hour > 12 || minute > 59) {
-          v.big = hour + ":" + padded.slice(-2) + " " + k.meridiem;
-          v.sub = "Invalid time";
-          v.error = "red";
-          v.invalid = true;
-          return v;
-        }
-        var h24 = hour % 12 + (k.meridiem === "pm" ? 12 : 0);
-        var day = incDayNumber(asked);
-        var today = incDayNumber(new Date(now));
-        // Use the customer's day. Only if that whole day has passed, look for the next occurrence.
-        if (day < today) day = today;
-        var times = incLocalTimes(day, h24, minute);
-        if (times.indexOf(asked.getTime()) >= 0) {
-          when = asked;
-        } else if (times.length) {
-          when = new Date(times[0]);
-        }
-        if (incDayNumber(asked) < today && (!when || when.getTime() <= now)) {
-          for (var i = 1; i <= 2; i++) {
-            var later = incLocalTimes(day + i, h24, minute);
-            if (later.length && later[0] > now) { when = new Date(later[0]); break; }
-          }
-        }
-        if (!when) {
-          v.big = hour + ":" + padded.slice(-2) + " " + k.meridiem;
-          v.sub = "Invalid time";
-          v.error = "red";
-          v.invalid = true;
-          return v;
-        }
-        unchanged = when.getTime() === asked.getTime();
-      }
-      var parts = scheduledParts(when);
+    var v = { big: "", sub: "", error: "", invalid: false, minutes: null };
+    var when = null;
+    if (!k.edited && !isAsapOrder(o)) {
+      when = new Date(o.pickup_at);
+      var parts = incTimeParts({ id: null, status: "new", pickup_type: "later", pickup_at: when.toISOString() }, when);
       v.big = parts.big;
       v.sub = parts.sub;
       if (when.getTime() <= now) {
         v.sub = "This time has passed";
         v.error = "red";
         v.invalid = true;
-        return v;
       }
-      if (unchanged) {
-        v.minutes = null;
-        return v;
-      }
-      // The database sets ready time from the start of the current minute.
-      v.minutes = Math.round((when.getTime() - Math.floor(now / 60000) * 60000) / 60000);
+      return v;
+    }
+    if (!k.edited) {
+      when = currentDue(o);
+      var initial = incTimeParts(o);
+      v.big = initial.big;
+      v.sub = initial.sub;
+      v.minutes = when ? Math.max(0, Math.round((when.getTime() - now) / 60000)) : 0;
+    } else if (k.digits !== "") {
+      v.minutes = Number(k.digits);
+      when = new Date(Math.floor(now / 60000) * 60000 + v.minutes * 60000);
+      var edited = incTimeParts({ id: null, status: "new", pickup_type: "asap" }, when);
+      v.big = v.minutes + " min";
+      v.sub = edited.sub;
+    }
+    if (!v.minutes) {
+      v.invalid = true;
+      if (k.edited && k.digits === "") { v.big = "–"; v.sub = ""; }
+      else v.error = "red";
+      return v;
     }
     var created = o.created_at ? new Date(o.created_at).getTime() : now;
     var limit = created + 300 * 60000;
@@ -1348,21 +1263,11 @@
     return v;
   }
   function incKeyMarkup(o) {
-    function key(value, label, aria, extra) {
-      return '<button type="button" class="inc-key' + (extra || "") + '" data-act="inc-key" data-key="' + value +
+    function key(value, label, aria) {
+      return '<button type="button" class="inc-key" data-act="inc-key" data-key="' + value +
         '" data-id="' + o.id + '"' + (aria ? ' aria-label="' + aria + '"' : "") + '>' + label + "</button>";
     }
-    var html = "";
-    if (!isAsapOrder(o)) {
-      var k = incKeypad(o);
-      html += '<div class="inc-meridiem" role="group" aria-label="am or pm">' +
-        ["am", "pm"].map(function (m) {
-          return '<button type="button" class="inc-key' + (k.meridiem === m ? " is-selected" : "") +
-            '" data-act="inc-key" data-key="' + m + '" data-id="' + o.id + '" aria-pressed="' +
-            (k.meridiem === m ? "true" : "false") + '">' + m + "</button>";
-        }).join("") + "</div>";
-    }
-    html += '<div class="inc-keypad" role="group" aria-label="' + (isAsapOrder(o) ? "Enter minutes" : "Enter time") + '">';
+    var html = '<div class="inc-keypad" role="group" aria-label="Enter minutes"' + (incKeypad(o).open ? "" : " hidden") + '>';
     [1,2,3,4,5,6,7,8,9].forEach(function (n) { html += key(String(n), String(n)); });
     html += key("back", "⌫", "Backspace") + key("0", "0") + key("clear", "C", "Clear");
     return html + "</div>";
@@ -1371,40 +1276,27 @@
     if (!o || o.status !== "new" || acceptBusyId) return;
     ensurePendingDue(o);
     var k = incKeypad(o);
-    var asap = isAsapOrder(o);
-    if (key === "am" || key === "pm") {
-      if (asap) return;
-      if (k.meridiem === key) return patchIncoming(o);
-      if (!k.edited) {
-        // Changing only am/pm keeps the customer's clock digits until a new digit is typed.
-        k.digits = incOriginalDigits(o);
-        k.edited = true;
-        k.replaceDigits = true;
-      }
-      k.meridiem = key;
-    } else if (key === "clear") {
+    if (key === "clear") {
       k.edited = true;
       k.digits = "";
-      k.replaceDigits = false;
     } else if (key === "back") {
       if (!k.edited) {
-        k.digits = incOriginalDigits(o);
+        if (isAsapOrder(o)) {
+          var d = currentDue(o);
+          k.digits = String(d ? Math.max(0, Math.round((d.getTime() - Date.now()) / 60000)) : 0);
+        } else {
+          k.digits = "";
+        }
         k.edited = true;
       }
       k.digits = k.digits.slice(0, -1);
-      k.replaceDigits = false;
     } else if (/^[0-9]$/.test(key)) {
-      if (!k.edited || k.replaceDigits) {
+      if (!k.edited) {
         k.digits = "";
         k.edited = true;
-        k.replaceDigits = false;
       }
-      if (asap) {
-        if (k.digits === "0") k.digits = "";
-        if (k.digits.length < 3) k.digits += key;
-      } else if (k.digits.length < 4) {
-        k.digits += key;
-      }
+      if (k.digits === "0") k.digits = "";
+      if (k.digits.length < 3) k.digits += key;
     }
     patchIncoming(o);
   }
@@ -1429,14 +1321,14 @@
     var right = '<section class="inc-right">' +
       '<div class="inc-adjust">' +
         '<div class="inc-asked">Customer asked for ' + esc(askedForLabel(o)) + "</div>" +
-        '<div class="inc-time' + (tp.error ? " is-error" : "") + '" aria-live="polite"><div class="inc-big">' + esc(tp.big) + '</div><div class="inc-sub">' + esc(tp.sub) + "</div></div>" +
+        '<div class="inc-time' + (tp.error ? " is-error" : "") + '" aria-live="polite"><button type="button" class="inc-input" aria-expanded="' + (incKeypad(o).open ? "true" : "false") + '"><span class="inc-big">' + esc(tp.big) + '</span></button><div class="inc-sub">' + esc(tp.sub) + "</div></div>" +
         incKeyMarkup(o) +
       "</div>" +
       '<div class="inc-acts">' +
         '<button type="button" class="inc-accept" data-act="accept-time" data-id="' + o.id + '"' + (tp.invalid ? " disabled" : "") + '>Accept</button>' +
         '<button type="button" class="inc-decline" data-act="decline" data-id="' + o.id + '">Decline</button>' +
       "</div></section>";
-    return '<div class="inc' + (isAsapOrder(o) ? " inc-asap" : " inc-later") + '" data-id="' + o.id + '">' + left + right + "</div>";
+    return '<div class="inc' + (isAsapOrder(o) ? " inc-asap" : " inc-later") + (incKeypad(o).open ? " keypad-open" : "") + '" data-id="' + o.id + '">' + left + right + "</div>";
   }
   function patchIncoming(o) {
     var root = $("order-detail");
@@ -1451,15 +1343,41 @@
     var asked = el.querySelector(".inc-asked");
     var askedText = "Customer asked for " + askedForLabel(o);
     if (asked && asked.textContent !== askedText) asked.textContent = askedText;
-    Array.prototype.forEach.call(el.querySelectorAll(".inc-meridiem .inc-key"), function (b) {
-      var selected = b.dataset.key === tp.meridiem;
-      b.classList.toggle("is-selected", selected);
-      b.setAttribute("aria-pressed", selected ? "true" : "false");
-    });
     var accept = el.querySelector(".inc-accept");
     if (accept) accept.disabled = !!tp.invalid || !!acceptBusyId;
     watchIncomingTime(el);
   }
+  function setIncomingKeypadOpen(el, open) {
+    var o = findOrder(state.incoming);
+    if (!o || !el || String(el.getAttribute("data-id")) !== String(o.id)) return;
+    incKeypad(o).open = !!open;
+    el.classList.toggle("keypad-open", !!open);
+    var input = el.querySelector(".inc-input");
+    if (input) input.setAttribute("aria-expanded", open ? "true" : "false");
+    Array.prototype.forEach.call(el.querySelectorAll(".inc-keypad"), function (pad) {
+      pad.hidden = !open;
+    });
+    fitIncomingTime(el);
+  }
+  // Identify the tapped control before another handler can replace the screen.
+  document.addEventListener("click", function (e) {
+    if (!isIncomingOpen()) return;
+    var root = $("order-detail");
+    var el = root && root.querySelector(".inc");
+    if (!el) return;
+    var t = e.target;
+    if (t && t.closest && t.closest(".inc-input") && el.contains(t)) {
+      setIncomingKeypadOpen(el, !el.classList.contains("keypad-open"));
+      return;
+    }
+    if (!el.classList.contains("keypad-open")) return;
+    if (t && t.closest) {
+      var pad = t.closest(".inc-keypad");
+      if (pad && el.contains(pad)) return;
+    }
+    setIncomingKeypadOpen(el, false);
+  }, true);
+
   var paintedIncomingKey = null;
   function paintIncoming(o, detailEl) {
     var key = [o.id, o.updated_at, o.notes, incomingQueue().length, incomingQueue().map(function (x) { return x.id; }).join(",")].join("|");
